@@ -1,0 +1,9 @@
+{
+  "name": "GradePilot",
+  "short_name": "GradePilot",
+  "description": "Academic grades, deadlines, and study planning.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#2563EB"
+}
