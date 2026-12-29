@@ -1,6 +1,25 @@
 import { Award, BookOpen, ClipboardCheck, GraduationCap, TrendingDown, TrendingUp } from 'lucide-react';
-import { Area, AreaChart, ResponsiveContainer, YAxis } from 'recharts';
 import { useGradePilot } from '../../context/GradeContext';
+
+function AverageSparkline({ values }: { values: number[] }) {
+  if (values.length < 2) return null;
+  const min = Math.min(...values) - 1;
+  const range = Math.max(...values) + 1 - min;
+  const points = values.map((v, i) => [2 + i * 96 / (values.length - 1), 44 - (v - min) / range * 42]);
+  const path = 'M' + points.map(([x, y]) => x + ',' + y).join(' L');
+  return (
+    <svg viewBox="0 0 100 46" aria-hidden="true" className="metric-graphic w-[34%]">
+      <defs>
+        <linearGradient id="mini-average" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#9063f6" stopOpacity={0.26} />
+          <stop offset="100%" stopColor="#9063f6" stopOpacity={0} />
+        </linearGradient>
+      </defs>
+      <path d={path + ' V46 H2 Z'} fill="url(#mini-average)" />
+      <path d={path} fill="none" stroke="#915bfa" strokeWidth={2.3} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
+    </svg>
+  );
+}
 
 export function Summary() {
   const { data, overall, setActivePage } = useGradePilot();
@@ -15,10 +34,10 @@ export function Summary() {
   const remaining = overall.totalAssignments - overall.completedAssignments;
 
   return (
-    <section className="summary-grid grid grid-cols-2 gap-3 sm:gap-4 min-[900px]:grid-cols-4 xl:gap-5" aria-label="Semester summary">
+    <section className="grid grid-cols-2 gap-3 sm:gap-4 min-[900px]:grid-cols-4 xl:gap-5" aria-label="Semester summary">
       <button className="metric relative isolate overflow-hidden border-transparent bg-gradient-to-br from-[#4257e8] via-[#5057ef] to-[#7276fb] text-white shadow-indigo-500/15"
         onClick={() => setActivePage('gpa-calculator')} title="Open GPA calculator">
-        <img src="/flight.svg" alt="" className="pointer-events-none absolute -right-0.5 bottom-0 -z-10 w-[56%] max-w-[180px] max-sm:bottom-1 max-sm:w-[45%]" />
+        <img src="/flight.svg" alt="" className="pointer-events-none absolute -right-0.5 bottom-0 -z-10 w-[50%] max-w-[180px] max-sm:w-[45%]" />
         <span className="metric-caption text-white"><span className="metric-icon bg-white/15"><GraduationCap size={20}/></span>Overall GPA</span>
         <span className="metric-value">
           {hasGrades ? overall.unweightedGpa.toFixed(2) : '—'}
@@ -44,21 +63,7 @@ export function Summary() {
         <span className="metric-note">
           {hasGrades ? <><strong className="mr-1 rounded-md bg-violet-50 px-1.5 py-0.5 font-semibold text-violet-700 dark:bg-violet-400/15 dark:text-violet-300">{overall.overallLetterGrade}</strong> Letter grade</> : 'No grades yet'}
         </span>
-        {overall.weeklyGpaHistory.length > 1 && <span aria-hidden="true" className="metric-graphic h-[45px] w-[34%]">
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={overall.weeklyGpaHistory} margin={{ top: 3, right: 2, left: 2, bottom: 1 }}>
-              <defs>
-                <linearGradient id="mini-average" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#9063f6" stopOpacity={0.26} />
-                  <stop offset="100%" stopColor="#9063f6" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <YAxis hide domain={["dataMin - 1", "dataMax + 0.5"]} />
-              <Area type="monotone" dataKey="averagePercent" stroke="#915bfa" strokeWidth={2.3} strokeLinecap="round"
-                fill="url(#mini-average)" isAnimationActive={false} />
-            </AreaChart>
-          </ResponsiveContainer>
-        </span>}
+        <AverageSparkline values={overall.weeklyGpaHistory.map((week) => week.averagePercent)} />
       </button>
 
       <button className="metric" onClick={() => setActivePage('subjects')} title="View all subjects">
@@ -67,7 +72,7 @@ export function Summary() {
         </span>
         <span className="metric-value">{overall.totalSubjects}</span>
         <span className="metric-note">{needingAttention ? `${needingAttention} need${needingAttention === 1 ? 's' : ''} attention` : hasGrades ? 'All on track' : 'No grades yet'}</span>
-        <span className="metric-graphic flex h-12 w-[34%] items-end justify-end gap-[6%]" aria-hidden="true">
+        <span className="metric-graphic subject-bars flex h-12 w-[34%] items-end justify-end gap-[6%]" aria-hidden="true">
           {subjects.map((s) => (
             <span key={s.subject.id} className="w-[12%] max-w-3 rounded-[3px] bg-gradient-to-t from-teal-300/70 to-teal-500"
               style={{ height: Math.min(100, s.currentPercentage!) + '%' }} />
@@ -84,7 +89,7 @@ export function Summary() {
           <span className="ml-1.5 mt-2 text-[17px] font-medium tracking-tight text-slate-500 dark:text-slate-400">/ {overall.totalAssignments}</span>
         </span>
         <span className="metric-note">{remaining} open {!!overall.missingAssignments && <span className="text-rose-600 dark:text-rose-400"> · {overall.missingAssignments} missing</span>}</span>
-        <span className="metric-graphic grid h-[60px] w-[60px] place-items-center text-xs font-semibold" aria-hidden="true">
+        <span className="metric-graphic completion-ring grid h-[60px] w-[60px] place-items-center text-xs font-semibold" aria-hidden="true">
           <svg viewBox="0 0 60 60" fill="none" className="absolute inset-0 -rotate-90" strokeWidth="5.5">
             <circle cx="30" cy="30" r="26" className="stroke-orange-100 dark:stroke-slate-700"/>
             {percent > 0 && <circle cx="30" cy="30" r="26" stroke="#ff994d" strokeLinecap="round" pathLength="100" strokeDasharray={`${percent} 100`}/>}

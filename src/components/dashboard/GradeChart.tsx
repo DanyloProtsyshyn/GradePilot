@@ -18,9 +18,13 @@ export function GradeChart() {
   const series = average ? averageSeries : gpaSeries;
   const last = history[history.length - 1];
   const values = history.flatMap((point) => series.map(({ key }) => point[key]));
-  const step = average ? 2 : 0.25;
-  const lower = Math.max(0, Math.floor(Math.min(...values) / step) * step - step);
-  const upper = Math.ceil(Math.max(...values) / step) * step + step;
+  // Pad to five equal intervals without duplicating rounded tick labels.
+  const unit = average ? 1 : 0.1;
+  const min = values.length ? Math.min(...values) : 0;
+  const max = values.length ? Math.max(...values) : 0;
+  const step = Math.max(1, Math.ceil(((max - min) / unit + 2) / 5));
+  const lower = Math.max(0, Math.floor((max + min) / (2 * unit) - 2.5 * step));
+  const ticks = Array.from({ length: 6 }, (_, i) => Number(((lower + i * step) * unit).toFixed(1)));
   const format = (value: number) => average ? value.toFixed(1) + '%' : value.toFixed(2);
   const tick = { fontSize: 11.5, fill: data.settings.theme === 'dark' ? '#94a3b8' : '#6c7790' };
   const title = average ? 'Grade trend' : 'GPA progress';
@@ -28,7 +32,7 @@ export function GradeChart() {
   return (
     <Card className="flex flex-col p-4 sm:p-5 xl:px-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="panel-title relative inline-flex items-center gap-1.5">
+        <h2 className="panel-title chart-title relative inline-flex items-center gap-1.5">
           {title}<ChevronDown size={16} className="text-slate-500" />
           <select aria-label="Chart metric" className="absolute inset-0 w-full cursor-pointer rounded opacity-0"
             value={average ? 'average' : 'gpa'} onChange={(e) => setAverage(e.target.value === 'average')}>
@@ -36,7 +40,7 @@ export function GradeChart() {
             <option value="average">Grade trend</option>
           </select>
         </h2>
-        <div className="flex rounded-[10px] bg-[#f3f5f9] p-[3px] text-xs font-medium dark:bg-slate-800">
+        <div className="chart-switch flex rounded-[10px] bg-[#f3f5f9] p-[3px] text-xs font-medium dark:bg-slate-800">
           {['Weekly', 'Monthly'].map((label, index) => (
             <button type="button" key={label} aria-pressed={monthly === !!index} onClick={() => setMonthly(!!index)}
               className={`rounded-lg px-2.5 py-[7px] sm:px-3 ${monthly === !!index ? 'bg-white text-brand-blue shadow-sm dark:bg-slate-700 dark:text-indigo-200' : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'}`}>
@@ -68,7 +72,7 @@ export function GradeChart() {
                 </defs>
                 <CartesianGrid strokeDasharray="4 4" vertical={false} stroke={data.settings.theme === 'dark' ? '#334155' : '#e3e7ef'} />
                 <XAxis dataKey="label" axisLine={false} tickLine={false} tick={tick} tickMargin={12} minTickGap={28} interval="preserveStartEnd" />
-                <YAxis domain={[lower, upper]} axisLine={false} tickLine={false} tick={tick} tickCount={6} width={average ? 46 : 38} tickMargin={9}
+                <YAxis domain={[ticks[0], ticks[5]]} ticks={ticks} interval={0} axisLine={false} tickLine={false} tick={tick} width={average ? 46 : 38} tickMargin={9}
                   tickFormatter={(v: number) => average ? v + '%' : v.toFixed(1)} />
                 <Tooltip formatter={(value: number) => format(value)}
                   contentStyle={{ borderRadius: 12, borderColor: '#e2e8f0', fontSize: 12, boxShadow: '0 6px 16px #16234512' }}

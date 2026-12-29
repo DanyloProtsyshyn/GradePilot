@@ -24,7 +24,7 @@ export function SubjectPerformance() {
             </select>
           </label>
           <span className="ml-auto w-12 text-right">Grade</span>
-          <span className="w-7" />
+          <span className="hidden w-7 min-[420px]:block" />
           <span className="w-[65px] text-right">Trend</span>
           <span className="hidden w-4 sm:block" />
         </div>
@@ -34,15 +34,15 @@ export function SubjectPerformance() {
           return (
             <button key={subject.id} className="panel-row min-h-[57px] gap-2 py-2 sm:gap-4"
               onClick={() => openSubjectDetail(subject.id)} title={`${subject.name} · ${sa.attentionReasons.join(' · ') || 'Target ' + subject.targetGrade + '%'}`}>
-              <span className="flex min-w-0 flex-1 items-center gap-2.5">
-                <SubjectIcon subject={subject}/>
-                <span className="truncate text-[13.5px] font-medium tracking-[-.01em]">{subject.name}</span>
+              <span className="flex min-w-0 flex-1 items-center gap-2.5 [overflow-wrap:anywhere]">
+                <span className="hidden min-[360px]:block"><SubjectIcon subject={subject}/></span>
+                <span className="break-words text-[13.5px] font-medium tracking-[-.01em]">{subject.name}</span>
               </span>
               <span className="hidden h-1.5 w-[20%] overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800 sm:max-[799px]:block xl:block">
                 <span className="block h-full rounded-full" style={{ width: Math.min(pct ?? 0, 100) + '%', background: subject.color }} />
               </span>
               <span className="w-12 text-right text-[13px] font-semibold tabular-nums">{pct !== null ? pct.toFixed(1) + '%' : '—'}</span>
-              <span className={`w-7 rounded-md py-1 text-center text-xs font-semibold ${pct === null ? 'text-slate-500' : pct >= 90 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300' : pct >= 80 ? 'bg-blue-50 text-blue-700 dark:bg-blue-400/15 dark:text-blue-300' : 'bg-amber-50 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300'}`}>
+              <span className={`hidden w-7 min-[420px]:block rounded-md py-1 text-center text-xs font-semibold ${pct === null ? 'text-slate-500' : pct >= 90 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300' : pct >= 80 ? 'bg-blue-50 text-blue-700 dark:bg-blue-400/15 dark:text-blue-300' : 'bg-amber-50 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300'}`}>
                 {sa.letterGrade}
               </span>
               <span className={`flex w-[65px] items-center justify-end gap-1 text-xs font-medium tabular-nums ${trendDelta > 0 ? 'text-emerald-700 dark:text-emerald-400' : trendDelta < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500'}`}>

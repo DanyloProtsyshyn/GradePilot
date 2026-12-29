@@ -94,7 +94,7 @@ export function DashboardPage() {
           </h1>
           <p className="mt-1.5 flex flex-wrap items-center gap-x-2.5 text-[13px] text-slate-500 dark:text-slate-400 sm:text-sm">
             {today}
-            {data.settings.schoolName && <span className="hidden items-center gap-2.5 sm:flex"><span className="h-[3px] w-[3px] rounded-full bg-slate-400" />{data.settings.schoolName}</span>}
+            {data.settings.schoolName && <span className="hidden items-center gap-2.5 min-[860px]:flex lg:max-[1100px]:hidden"><span className="h-[3px] w-[3px] rounded-full bg-slate-400" />{data.settings.schoolName}</span>}
           </p>
         </div>
         <div className="flex gap-2.5 max-sm:hidden">
