@@ -1,5 +1,5 @@
 import { StrictMode } from 'react';
-import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import App from '../App';
@@ -119,7 +119,7 @@ describe('Recovery and erasure', () => {
     expect(localStorage.getItem(STORAGE_KEY)).toBe('{broken');
     await user.click(dialog.getByRole('button', { name: 'Restore backup' }));
     expect(stored()).toEqual(replacement);
-    expect(screen.getByText('Welcome to GradePilot')).toBeVisible();
+    await waitFor(() => expect(screen.getByText('Welcome to GradePilot')).toBeVisible());
   });
 
   it('clears profile, drafts, archives and preferences without touching unrelated local data', async () => {
