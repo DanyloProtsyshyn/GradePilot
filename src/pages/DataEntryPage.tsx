@@ -74,6 +74,11 @@ export const DataEntryPage: React.FC = () => {
       : []
   );
   const [bulkError, setBulkError] = useState('');
+  const errorMessage = React.useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (bulkError) errorMessage.current?.focus();
+  }, [bulkError]);
 
   useEffect(() => {
     setForm({
@@ -134,6 +139,7 @@ export const DataEntryPage: React.FC = () => {
   };
 
   const removeRow = (rowId: string) => {
+    setBulkError('');
     setRows((prev) => prev.filter((r) => r.rowId !== rowId));
   };
 
@@ -197,7 +203,7 @@ export const DataEntryPage: React.FC = () => {
           Enter Your Data
         </h1>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-          Set up your profile, subjects, and enter an entire semester&apos;s grades at once. Everything saves automatically in this browser.
+          Manage your profile and add grades. Saved changes stay in this browser.
         </p>
       </div>
 
@@ -224,7 +230,7 @@ export const DataEntryPage: React.FC = () => {
                 className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
             </label>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-3 min-[420px]:grid-cols-2">
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">
                 Semester
                 <input
@@ -262,7 +268,7 @@ export const DataEntryPage: React.FC = () => {
             <h2 className="font-semibold text-slate-900 dark:text-white">Grades &amp; deadlines</h2>
           </div>
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            First add a course with its grading structure. Then enter graded, upcoming, or missing assignments individually or via the bulk table below.
+            Add a subject first, then record grades and deadlines individually or in the table below.
           </p>
           <div className="mt-5 space-y-3">
             <button
@@ -299,20 +305,20 @@ export const DataEntryPage: React.FC = () => {
                 <Table2 className="mt-0.5 h-5 w-5 shrink-0 text-[#2563EB]" aria-hidden="true" />
                 <div>
                   <h2 className="font-semibold text-slate-900 dark:text-white">
-                    Bulk Grade Entry Table
+                    Bulk grade entry
                   </h2>
                   <p className="text-xs text-slate-600 dark:text-slate-400">
-                    Quickly enter multiple assignments across the semester. Blank rows are ignored when saving.
+                    Enter one assignment per row. Blank rows are ignored.
                   </p>
                 </div>
               </div>
 
-              <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
+              <label className="flex min-w-0 flex-wrap items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
                 <span>Default subject</span>
                 <select
                   value={defaultSubjectId}
                   onChange={(e) => setDefaultSubjectId(e.target.value)}
-                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  className="max-w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 >
                   {data.subjects.map((subject) => (
                     <option key={subject.id} value={subject.id}>
@@ -325,6 +331,8 @@ export const DataEntryPage: React.FC = () => {
 
             {bulkError && (
               <div
+                ref={errorMessage}
+                tabIndex={-1}
                 role="alert"
                 className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-[#DC2626] dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
               >
@@ -332,7 +340,7 @@ export const DataEntryPage: React.FC = () => {
               </div>
             )}
 
-            <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+            <div className="bulk-grades overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
               <table className="w-full min-w-[820px] border-collapse text-left text-xs">
                 <thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:bg-slate-800/70 dark:text-slate-300">
                   <tr>
@@ -371,7 +379,7 @@ export const DataEntryPage: React.FC = () => {
                     const isPoints = row.gradingType === 'points';
                     return (
                       <tr key={row.rowId} className="bg-white dark:bg-slate-900">
-                        <td className="px-2 py-2">
+                        <td data-label="Subject" className="px-2 py-2">
                           <select
                             aria-label={`Row ${idx + 1} subject`}
                             value={row.subjectId}
@@ -385,7 +393,7 @@ export const DataEntryPage: React.FC = () => {
                             ))}
                           </select>
                         </td>
-                        <td className="px-2 py-2">
+                        <td data-label="Assignment" className="px-2 py-2">
                           <input
                             type="text"
                             aria-label={`Row ${idx + 1} assignment title`}
@@ -395,7 +403,7 @@ export const DataEntryPage: React.FC = () => {
                             className="w-40 rounded-lg border border-slate-200 bg-slate-50/60 px-2.5 py-1.5 text-xs text-slate-900 outline-none focus:border-[#2563EB] focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                           />
                         </td>
-                        <td className="px-2 py-2">
+                        <td data-label="Category" className="px-2 py-2">
                           <select
                             aria-label={`Row ${idx + 1} category`}
                             value={row.category}
@@ -413,7 +421,7 @@ export const DataEntryPage: React.FC = () => {
                             ))}
                           </select>
                         </td>
-                        <td className="px-2 py-2">
+                        <td data-label="Status" className="px-2 py-2">
                           <select
                             aria-label={`Row ${idx + 1} status`}
                             value={row.status}
@@ -427,7 +435,7 @@ export const DataEntryPage: React.FC = () => {
                             <option value="missing">Missing</option>
                           </select>
                         </td>
-                        <td className="px-2 py-2">
+                        <td data-label="Format" className="px-2 py-2">
                           <select
                             aria-label={`Row ${idx + 1} format`}
                             value={row.gradingType}
@@ -443,7 +451,7 @@ export const DataEntryPage: React.FC = () => {
                             <option value="points">Pts</option>
                           </select>
                         </td>
-                        <td className="px-2 py-2">
+                        <td data-label="Score" className="px-2 py-2">
                           <input
                             type="number"
                             min="0"
@@ -456,7 +464,7 @@ export const DataEntryPage: React.FC = () => {
                             className="font-mono-num w-20 rounded-lg border border-slate-200 bg-slate-50/60 px-2 py-1.5 text-xs text-slate-900 outline-none focus:border-[#2563EB] focus:bg-white disabled:bg-slate-100 disabled:text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:disabled:bg-slate-950"
                           />
                         </td>
-                        <td className="px-2 py-2">
+                        <td data-label="Max points" className="px-2 py-2">
                           <input
                             type="number"
                             min="0.01"
@@ -468,7 +476,7 @@ export const DataEntryPage: React.FC = () => {
                             className="font-mono-num w-16 rounded-lg border border-slate-200 bg-slate-50/60 px-2 py-1.5 text-xs text-slate-900 outline-none focus:border-[#2563EB] focus:bg-white disabled:bg-slate-100 disabled:text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:disabled:bg-slate-950"
                           />
                         </td>
-                        <td className="px-2 py-2">
+                        <td data-label="Date" className="px-2 py-2">
                           <input
                             type="date"
                             aria-label={`Row ${idx + 1} date`}
@@ -477,7 +485,7 @@ export const DataEntryPage: React.FC = () => {
                             className="w-32 rounded-lg border border-slate-200 bg-slate-50/60 px-2 py-1.5 text-xs text-slate-900 outline-none focus:border-[#2563EB] focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                           />
                         </td>
-                        <td className="px-2 py-2 text-right">
+                        <td data-label="Actions" className="px-2 py-2 text-right">
                           <div className="inline-flex items-center gap-1">
                             <button
                               type="button"

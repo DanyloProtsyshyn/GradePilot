@@ -32,7 +32,7 @@ export function SearchDialog({ onClose }: { onClose: () => void }) {
     results[i].run();
   }
   useEffect(() => {
-    document.getElementById('result-' + index)?.scrollIntoView({ block: 'nearest' });
+    document.getElementById('result-' + index)?.scrollIntoView?.({ block: 'nearest' });
   }, [index, query]);
 
   return (
@@ -45,7 +45,11 @@ export function SearchDialog({ onClose }: { onClose: () => void }) {
           value={query} onChange={(e) => { setQuery(e.target.value); setIndex(0); }}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing || !results.length) return;
-            if (e.key === 'Enter') choose(index);
+            if (e.key === 'Enter') {
+              // The selected result can focus an input in a new form during this event.
+              e.preventDefault();
+              choose(index);
+            }
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
               e.preventDefault();
               setIndex((index + (e.key === 'ArrowUp' ? -1 : 1) + results.length) % results.length);

@@ -140,6 +140,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     setDrawer(false);
     setChat(false);
     window.scrollTo(0, 0);
+    if (!document.querySelector('dialog[open]')) document.getElementById('main')?.focus({ preventScroll: true });
   }, [activePage, selectedSubjectId]);
 
   useEffect(() => {
@@ -154,11 +155,12 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     return () => window.removeEventListener('keydown', handleKey);
   }, []);
 
-  const toggleChat = () => activePage === 'assistant' ? setActivePage('assistant') : setChat(!chat);
+  const toggleChat = () => setChat(!chat);
   const add = () => data.subjects.length ? openQuickAddAssignment(selectedSubjectId ?? undefined) : setActivePage('subjects');
 
   return (
     <div className="min-h-dvh bg-brand-bg text-[#171f36] dark:bg-[#0b1120] dark:text-slate-100">
+      <a href="#main" className="skip-link">Skip to content</a>
       <aside className={`fixed inset-y-0 left-0 z-30 hidden border-r border-[#e5e8f1] dark:border-slate-800 lg:block ${compact ? 'w-[76px]' : 'w-[232px] xl:w-[244px]'}`}>
         <Navigation compact={compact} onAssistant={toggleChat} />
       </aside>
@@ -177,7 +179,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             <HeaderControls />
           </div>
         </header>
-        <main key={activePage + (selectedSubjectId ?? '')} className="mx-auto max-w-[1512px] px-4 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-7 lg:pb-10 xl:px-8 xl:pt-8 2xl:px-10">
+        <main id="main" tabIndex={-1} className="mx-auto scroll-mt-20 outline-none max-w-[1512px] px-4 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-7 lg:pb-10 xl:px-8 xl:pt-8 2xl:px-10">
           {children}
           <footer className="mt-10 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-4 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400">
             <span>GradePilot · Academic data stored locally in your browser</span>

@@ -228,3 +228,33 @@ input[type='range'].gradepilot-slider::-moz-range-thumb {
   .chart-switch button { padding-inline: 6px; }
   .chart-title { font-size: 15px; }
 }
+
+.bulk-grades { max-width: 100%; contain: inline-size; }
+@media (max-width: 800px) {
+  .bulk-grades table, .bulk-grades tbody { display: block; min-width: 0; }
+  .bulk-grades thead { display: none; }
+  .bulk-grades tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: .75rem;
+    gap: .75rem;
+  }
+  .bulk-grades td { min-width: 0; padding: 0; }
+  .bulk-grades td:is([data-label="Assignment"], [data-label="Subject"]) { grid-column: 1 / -1; }
+  .bulk-grades td::before {
+    display: block;
+    margin-bottom: .25rem;
+    content: attr(data-label);
+    font-weight: 500;
+    text-align: left;
+  }
+  .bulk-grades td :is(input, select) { width: 100%; min-width: 0; height: 2.5rem; }
+  .bulk-grades td button { padding: .75rem; }
+  .bulk-grades td:last-child { display: grid; justify-content: end; }
+  .bulk-grades td:last-child::before { text-align: center; }
+}
+@media (max-width: 499px) {
+  .bulk-grades td[data-label="Date"] { grid-column: 1 / -1; }
+  .bulk-grades td[data-label="Actions"] { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; }
+  .bulk-grades td[data-label="Actions"]::before { margin: 0; }
+}

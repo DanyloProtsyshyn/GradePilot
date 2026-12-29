@@ -41,7 +41,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ open, onComple
       className="overlay w-[calc(100%-1.5rem)] max-w-[600px] rounded-[22px] border-0">
       <div className="relative flex min-h-[125px] flex-col justify-center overflow-hidden bg-[#4654df] px-5 pb-4 text-white sm:min-h-[168px] sm:px-8">
         <img src="/skyline.svg" alt="" className="absolute inset-0 h-full w-full object-cover object-[76%_center] max-[420px]:object-[70%_center]" />
-        <h1 className="relative text-[25px] font-bold leading-[1.12] tracking-[-.04em] sm:text-[32px]" id="welcome-title">
+        <h1 tabIndex={-1} data-initial-focus className="relative outline-none text-[25px] font-bold leading-[1.12] tracking-[-.04em] sm:text-[32px]" id="welcome-title">
           <span className="mb-1 block text-base font-medium tracking-[-.01em] text-indigo-100 sm:text-lg">Welcome to</span>
           GradePilot
         </h1>

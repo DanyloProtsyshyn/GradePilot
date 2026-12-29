@@ -39,10 +39,10 @@ export const pages: NavItem[] = [
   { id: 'terms', label: 'Terms of Use', icon: FileText },
 ];
 
-export function Brand({ compact = false }: { compact?: boolean }) {
+export function Brand({ compact = false, onNavigate }: { compact?: boolean; onNavigate?: () => void }) {
   const { setActivePage } = useGradePilot();
   return (
-    <button type="button" aria-label="GradePilot home" onClick={() => setActivePage('dashboard')}
+    <button type="button" aria-label="GradePilot home" onClick={() => { setActivePage('dashboard'); onNavigate?.(); }}
       className="flex items-center gap-2 rounded-lg text-[19px] font-bold tracking-[-.055em] lg:text-[22px]">
       <img src="/gradepilot.svg" width="36" height="36" className="h-8 w-8 lg:h-9 lg:w-9" alt="" />
       {!compact && 'GradePilot'}
@@ -62,7 +62,7 @@ export function Navigation({ compact = false, closeDrawer, onAssistant }: Naviga
   return (
     <div className="flex h-full flex-col bg-white dark:bg-slate-900">
       <div className={`flex h-[72px] shrink-0 items-center ${compact ? 'justify-center' : 'justify-between px-6'}`}>
-        <Brand compact={compact} />
+        <Brand compact={compact} onNavigate={closeDrawer} />
         {closeDrawer && <button type="button" className="icon-button" onClick={closeDrawer} aria-label="Close navigation"><X size={20}/></button>}
       </div>
       <nav aria-label="Main" className={`sidebar-nav flex-1 overflow-y-auto py-4 ${compact ? 'px-3' : 'px-4'}`}>
@@ -91,7 +91,7 @@ export function Navigation({ compact = false, closeDrawer, onAssistant }: Naviga
         ))}
       </nav>
       <div className={compact ? 'p-3' : 'assistant-slot p-4 pt-2'}>
-        <button type="button" title="AI Assistant" onClick={() => { closeDrawer?.(); onAssistant(); }}
+        <button type="button" aria-label="AI Assistant" title="AI Assistant" onClick={() => { closeDrawer?.(); onAssistant(); }}
           className={`group relative flex w-full overflow-hidden rounded-xl bg-gradient-to-br from-[#f3f2ff] to-[#e7edff] text-left text-indigo-950 ring-1 ring-indigo-100 transition hover:ring-indigo-300 dark:from-indigo-950 dark:to-indigo-900 dark:text-white dark:ring-indigo-800 ${compact ? 'h-11 items-center justify-center' : 'assistant-tile flex-col px-3.5 py-3'}`}>
           <span className="flex w-full items-center justify-center gap-2 text-sm font-semibold tracking-tight">
             <Sparkles size={19} className="text-indigo-600 dark:text-indigo-300" />
