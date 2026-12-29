@@ -3,6 +3,7 @@ import {
   AcademicSettings,
   Assignment,
   GpaCalculatorCourse,
+  GradeEntryDraft,
   GradePilotData,
   OverallAnalytics,
   SemesterArchive,
@@ -11,8 +12,9 @@ import {
 import { createSampleData } from '../data/sampleData';
 import { calculateOverallStats } from '../engine/gradeEngine';
 
-const STORAGE_KEY = 'gradepilot_data_v1';
-const ONBOARDING_KEY = 'gradepilot_onboarding_done_v1';
+import { createEmptyData, gradeError, parseGradebook } from '../data/gradebook';
+import { clearGradebook, loadGradebook, ONBOARDING_KEY, saveGradebook } from '../data/storage';
+import { RecoveryPage } from '../pages/RecoveryPage';
 
 export type PageId =
   | 'dashboard'
@@ -60,7 +62,8 @@ interface GradeContextValue {
   deleteSubject: (id: string) => void;
 
   // Assignment CRUD
-  addAssignment: (assignment: Omit<Assignment, 'id' | 'createdAt' | 'updatedAt'>) => Assignment;
+  addAssignment: (assignment: Omit<Assignment, 'id' | 'createdAt' | 'updatedAt'>) => Assignment | null;
+  setEntryDraft: (draft?: GradeEntryDraft) => void;
   addAssignmentsBulk: (assignments: Array<Omit<Assignment, 'id' | 'createdAt' | 'updatedAt'>>) => Assignment[];
   updateAssignment: (id: string, updates: Partial<Assignment>) => void;
   deleteAssignment: (id: string) => void;
@@ -96,76 +99,6 @@ interface GradeContextValue {
 }
 
 const GradeContext = createContext<GradeContextValue | null>(null);
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function isValidSubject(value: unknown): value is Subject {
-  return (
-    isRecord(value) &&
-    typeof value.id === 'string' &&
-    typeof value.name === 'string' &&
-    typeof value.color === 'string' &&
-    typeof value.credits === 'number' &&
-    Number.isFinite(value.credits) &&
-    Array.isArray(value.categoryWeights)
-  );
-}
-
-function isValidAssignment(value: unknown): value is Assignment {
-  return (
-    isRecord(value) &&
-    typeof value.id === 'string' &&
-    typeof value.subjectId === 'string' &&
-    typeof value.title === 'string' &&
-    typeof value.date === 'string' &&
-    typeof value.maxScore === 'number' &&
-    Number.isFinite(value.maxScore)
-  );
-}
-
-function isValidStoredPayload(parsed: unknown): parsed is Partial<GradePilotData> {
-  if (!isRecord(parsed)) return false;
-  if (!isRecord(parsed.settings)) return false;
-  if (!Array.isArray(parsed.subjects) || !parsed.subjects.every(isValidSubject)) return false;
-  if (!Array.isArray(parsed.assignments) || !parsed.assignments.every(isValidAssignment)) return false;
-  if (parsed.gpaCourses !== undefined && !Array.isArray(parsed.gpaCourses)) return false;
-  if (parsed.semesterArchives !== undefined && !Array.isArray(parsed.semesterArchives)) return false;
-  return true;
-}
-
-function loadInitialData(): GradePilotData {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return createSampleData();
-    const parsed = JSON.parse(raw);
-    if (isValidStoredPayload(parsed) && parsed.settings) {
-      const sample = createSampleData();
-      return {
-        version: typeof parsed.version === 'number' ? parsed.version : 1,
-        settings: { ...sample.settings, ...parsed.settings },
-        subjects: parsed.subjects ?? [],
-        assignments: parsed.assignments ?? [],
-        gpaCourses: Array.isArray(parsed.gpaCourses) ? parsed.gpaCourses : sample.gpaCourses,
-        semesterArchives: Array.isArray(parsed.semesterArchives) ? parsed.semesterArchives : [],
-      };
-    }
-  } catch {
-    // Fallback to sample data if localStorage is corrupted
-  }
-  return createSampleData();
-}
-
-function shouldShowOnboarding(): boolean {
-  try {
-    if (localStorage.getItem(ONBOARDING_KEY) === '1') return false;
-    if (localStorage.getItem(STORAGE_KEY)) return false;
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 const VALID_PAGE_IDS = new Set<PageId>([
   'dashboard',
@@ -207,8 +140,11 @@ function buildRouteHash(page: PageId, subjectId: string | null): string {
 
 export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const initialRoute = useMemo(() => parseRouteHash(), []);
-  const [data, setData] = useState<GradePilotData>(loadInitialData);
-  const [showOnboarding, setShowOnboarding] = useState<boolean>(shouldShowOnboarding);
+  const [initial] = useState(loadGradebook);
+  const [data, setData] = useState(initial.data);
+  const [showOnboarding, setShowOnboarding] = useState(initial.onboarding);
+  const [recovery, setRecovery] = useState(initial.recovery);
+  const lastSaved = useRef(initial.saved ? initial.data : null);
   const [activePage, setActivePageState] = useState<PageId>(initialRoute.page);
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(initialRoute.subjectId);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -250,9 +186,10 @@ export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   // Persist to LocalStorage whenever data changes after onboarding completes.
   // Skipping persistence during first-run onboarding prevents reloading from opening demo data.
   useEffect(() => {
-    if (showOnboarding) return;
+    if (showOnboarding || recovery || data === lastSaved.current) return;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      saveGradebook(data);
+      lastSaved.current = data;
       storageWarnedRef.current = false;
     } catch {
       if (!storageWarnedRef.current) {
@@ -264,7 +201,7 @@ export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         });
       }
     }
-  }, [data, showOnboarding, pushToast]);
+  }, [data, showOnboarding, recovery, pushToast]);
 
   // Sync browser Back/Forward navigation with activePage and selectedSubjectId.
   useEffect(() => {
@@ -372,6 +309,11 @@ export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const addAssignment = useCallback(
     (input: Omit<Assignment, 'id' | 'createdAt' | 'updatedAt'>) => {
       const now = new Date().toISOString();
+      const error = gradeError(input);
+      if (error) {
+        pushToast({ type: 'error', title: error });
+        return null;
+      }
       const newAssign: Assignment = {
         ...input,
         id: `assign-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -388,9 +330,18 @@ export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [pushToast]
   );
 
+  const setEntryDraft = useCallback((entryDraft?: GradeEntryDraft) => {
+    setData((prev) => ({ ...prev, entryDraft }));
+  }, []);
+
   const addAssignmentsBulk = useCallback(
     (inputs: Array<Omit<Assignment, 'id' | 'createdAt' | 'updatedAt'>>) => {
       if (inputs.length === 0) return [];
+      const error = inputs.map(gradeError).find(Boolean);
+      if (error) {
+        pushToast({ type: 'error', title: error });
+        return [];
+      }
       const now = new Date().toISOString();
       const created: Assignment[] = inputs.map((input, idx) => ({
         ...input,
@@ -401,6 +352,7 @@ export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setData((prev) => ({
         ...prev,
         assignments: [...prev.assignments, ...created],
+        entryDraft: undefined,
       }));
       pushToast({
         type: 'success',
@@ -440,27 +392,17 @@ export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         navigateTo('dashboard', null);
         pushToast({ type: 'success', title: 'Welcome! Demo data loaded.' });
       } else {
-        const sample = createSampleData();
+        const empty = createEmptyData();
         const year = new Date().getFullYear();
         setData({
-          ...sample,
+          ...empty,
           settings: {
-            ...sample.settings,
+            ...empty.settings,
             studentName: trimmedName || 'Student',
-            studentEmail: '',
-            schoolName: '',
             gradeLevel: '',
             academicYear: `${year}–${year + 1}`,
-            academicPeriod: 'Current Semester',
             activeScaleId,
-            customScales: [],
-            targetGpa: 3.5,
-            aiEndpointUrl: '',
           },
-          subjects: [],
-          assignments: [],
-          gpaCourses: [],
-          semesterArchives: [],
         });
         navigateTo('data-entry', null);
         pushToast({
@@ -475,6 +417,13 @@ export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const updateAssignment = useCallback(
     (id: string, updates: Partial<Assignment>) => {
+      const item = data.assignments.find((assignment) => assignment.id === id);
+      if (!item) return;
+      const error = gradeError({ ...item, ...updates });
+      if (error) {
+        pushToast({ type: 'error', title: error });
+        return;
+      }
       const now = new Date().toISOString();
       setData((prev) => ({
         ...prev,
@@ -484,7 +433,7 @@ export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }));
       pushToast({ type: 'success', title: 'Assignment updated' });
     },
-    [pushToast]
+    [data.assignments, pushToast]
   );
 
   const deleteAssignment = useCallback(
@@ -516,23 +465,13 @@ export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const importDataJson = useCallback(
     (raw: string): { ok: boolean; error?: string } => {
       try {
-        const parsed = JSON.parse(raw);
-        if (!isValidStoredPayload(parsed) || !parsed.settings) {
-          return {
-            ok: false,
-            error:
-              'Invalid GradePilot export file. Expected valid subjects, assignments, and settings objects.',
-          };
-        }
-        const sample = createSampleData();
-        setData({
-          version: typeof parsed.version === 'number' ? parsed.version : 1,
-          settings: { ...sample.settings, ...parsed.settings },
-          subjects: parsed.subjects ?? [],
-          assignments: parsed.assignments ?? [],
-          gpaCourses: Array.isArray(parsed.gpaCourses) ? parsed.gpaCourses : [],
-          semesterArchives: Array.isArray(parsed.semesterArchives) ? parsed.semesterArchives : [],
-        });
+        const imported = parseGradebook(raw);
+        saveGradebook(imported);
+        lastSaved.current = imported;
+        setData(imported);
+        setAssignmentEditor(null);
+        setSelectedSubjectId(null);
+        setShowOnboarding(false);
         pushToast({ type: 'success', title: 'Academic data imported successfully' });
         return { ok: true };
       } catch (err) {
@@ -553,18 +492,22 @@ export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [pushToast]);
 
   const clearAllData = useCallback(() => {
-    setData((prev) => ({
-      ...prev,
-      subjects: [],
-      assignments: [],
-      gpaCourses: [],
-    }));
-    setSelectedSubjectId(null);
-    pushToast({ type: 'info', title: 'All subjects and assignments cleared' });
-  }, [pushToast]);
+    try {
+      clearGradebook();
+    } catch {
+      pushToast({ type: 'error', title: 'Could not clear browser storage. Check site permissions.' });
+      return;
+    }
+    setShowOnboarding(true);
+    setData(createEmptyData());
+    setToasts([]);
+    lastSaved.current = null;
+    setAssignmentEditor(null);
+    navigateTo('dashboard', null);
+  }, [navigateTo, pushToast]);
 
   const archiveCurrentSemester = useCallback((name: string) => {
-    if (data.subjects.length === 0) {
+    if (!data.subjects.length && !data.gpaCourses.length) {
       pushToast({ type: 'warning', title: 'Add data before creating an archive' });
       return;
     }
@@ -581,7 +524,18 @@ export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       assignments: data.assignments,
       gpaCourses: data.gpaCourses,
     };
-    setData((prev) => ({ ...prev, semesterArchives: [archive, ...(prev.semesterArchives ?? [])], subjects: [], assignments: [], gpaCourses: [] }));
+    const next = {
+      ...data, semesterArchives: [archive, ...data.semesterArchives],
+      subjects: [], assignments: [], gpaCourses: [], entryDraft: undefined,
+    };
+    try {
+      saveGradebook(next);
+    } catch {
+      pushToast({ type: 'error', title: 'Archiving failed. Export a backup and check available storage.' });
+      return;
+    }
+    lastSaved.current = next;
+    setData(next);
     setSelectedSubjectId(null);
     pushToast({ type: 'success', title: `${archive.name} archived — ready for a new semester` });
   }, [data, overall, pushToast]);
@@ -609,6 +563,7 @@ export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     deleteSubject,
     addAssignment,
     addAssignmentsBulk,
+    setEntryDraft,
     updateAssignment,
     deleteAssignment,
     showOnboarding,
@@ -628,6 +583,17 @@ export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     openQuickAddAssignment,
     closeAssignment,
   };
+
+  if (recovery) {
+    return <RecoveryPage {...recovery} onRecovered={() => {
+      const restored = loadGradebook();
+      setRecovery(restored.recovery);
+      lastSaved.current = restored.data;
+      setData(restored.data);
+      setShowOnboarding(restored.onboarding);
+      navigateTo('dashboard', null);
+    }} />;
+  }
 
   return <GradeContext.Provider value={value}>{children}</GradeContext.Provider>;
 };
