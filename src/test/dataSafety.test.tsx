@@ -199,6 +199,7 @@ describe('Drafts and grade bounds', () => {
     const original: GradePilotData = result.current.data;
     const item = original.assignments[0];
     act(() => {
+      result.current.setGpaCourses([{ ...original.gpaCourses[0], percentageValue: 980 }]);
       result.current.addAssignment({ ...item, score: 980 });
       result.current.updateAssignment(item.id, { score: -1 });
       result.current.addAssignmentsBulk([item, { ...item, score: 50.1, maxScore: 50, gradingType: 'points' }]);

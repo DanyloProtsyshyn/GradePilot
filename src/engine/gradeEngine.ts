@@ -1100,7 +1100,7 @@ export function calculateSmartGpa(
     let resolvedLetter = '—';
 
     if (c.inputMode === 'percentage') {
-      resolvedPct = Math.max(0, Math.min(120, c.percentageValue));
+      resolvedPct = Math.max(0, Math.min(100, c.percentageValue));
       const tier = percentageToScaleTier(resolvedPct, scale);
       resolvedGpa = tier?.gpaPoints ?? 0;
       resolvedLetter = tier?.letter ?? '—';

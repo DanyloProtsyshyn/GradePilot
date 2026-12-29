@@ -72,7 +72,7 @@ export function AssignmentModal({
           </label>
           <label className="min-w-0">
             {completed ? 'Date' : 'Due date'}
-            <input className="field mt-1.5" type="date" value={date} required onChange={(e) => setDate(e.target.value)} />
+            <input className="field mt-1.5" type="date" max="9999-12-31" value={date} required onChange={(e) => setDate(e.target.value)} />
           </label>
         </div>
         <fieldset>

@@ -61,11 +61,17 @@ const assignment = v.pipe(v.object({
   date: day, notes: v.optional(text), maxScore: positive, score: v.nullable(nonNegative),
 }), v.check((item) => gradeError(item) === null, (issue) => gradeError(issue.input)!));
 
-const course = v.object({
+const course = v.pipe(v.object({
   id: required, name: text, credits: positive, weighting,
   inputMode: v.picklist(['percentage', 'letter', 'gpa']),
   percentageValue: percentage, letterValue: text, gpaValue: nonNegative,
-});
+}), v.check((item) => item.inputMode !== 'gpa' || item.gpaValue <= 5));
+
+const courses = v.pipe(v.array(course), v.check((items) => uniqueIds(items), 'Duplicate identifiers.'));
+
+export function validCourses(input: GradePilotData['gpaCourses']) {
+  return v.is(courses, input);
+}
 
 const scale = v.object({
   id: required, name: required, type: v.picklist(['4.0', 'percentage', 'custom']),
@@ -86,7 +92,7 @@ const draft = v.object({
   defaultSubjectId: text,
   rows: v.pipe(v.array(v.object({
     rowId: required, subjectId: text, title: text, category, status, gradingType,
-    score: text, maxScore: text, date: v.union([v.literal(''), day]),
+    score: text, maxScore: text, date: text,
   })), v.nonEmpty(), v.check((rows) => new Set(rows.map((row) => row.rowId)).size === rows.length)),
 });
 
@@ -95,7 +101,7 @@ const semester = {
   subjects: v.pipe(v.array(subject), v.check((items) => uniqueIds(items), 'Duplicate identifiers.')),
   assignments: v.pipe(v.array(assignment), v.check((items) => uniqueIds(items), 'Duplicate identifiers.')),
   // Version 1 exports predating calculator archives omit this field.
-  gpaCourses: v.optional(v.pipe(v.array(course), v.check((items) => uniqueIds(items), 'Duplicate identifiers.')), () => []),
+  gpaCourses: v.optional(courses, () => []),
 };
 
 function validLinks(value: Pick<GradePilotData, 'subjects' | 'assignments'>) {

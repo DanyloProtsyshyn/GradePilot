@@ -477,7 +477,7 @@ export const DataEntryPage: React.FC = () => {
                         </td>
                         <td data-label="Date" className="px-2 py-2">
                           <input
-                            type="date"
+                            type="date" max="9999-12-31"
                             aria-label={`Row ${idx + 1} date`}
                             value={row.date}
                             onChange={(e) => updateRow(row.rowId, { date: e.target.value })}

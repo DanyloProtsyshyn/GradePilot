@@ -11,9 +11,8 @@ import {
 } from '../types/grade';
 import { createSampleData } from '../data/sampleData';
 import { calculateOverallStats } from '../engine/gradeEngine';
-
-import { createEmptyData, gradeError, parseGradebook } from '../data/gradebook';
-import { clearGradebook, loadGradebook, ONBOARDING_KEY, saveGradebook } from '../data/storage';
+import { createEmptyData, gradeError, parseGradebook, validCourses } from '../data/gradebook';
+import { clearGradebook, loadGradebook, ONBOARDING_KEY, saveGradebook, STORAGE_KEY } from '../data/storage';
 import { RecoveryPage } from '../pages/RecoveryPage';
 
 export type PageId =
@@ -448,8 +447,12 @@ export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
 
   const setGpaCourses = useCallback((courses: GpaCalculatorCourse[]) => {
+    if (!validCourses(courses)) {
+      pushToast({ type: 'error', title: 'Check the course grades and credits before saving.' });
+      return;
+    }
     setData((prev) => ({ ...prev, gpaCourses: courses }));
-  }, []);
+  }, [pushToast]);
 
   const updateSettings = useCallback((updates: Partial<AcademicSettings>) => {
     setData((prev) => ({
@@ -491,6 +494,16 @@ export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     pushToast({ type: 'info', title: 'Sample academic data restored' });
   }, [pushToast]);
 
+  const resetWorkspace = useCallback(() => {
+    setShowOnboarding(true);
+    setRecovery(undefined);
+    setData(createEmptyData());
+    setToasts([]);
+    lastSaved.current = null;
+    setAssignmentEditor(null);
+    navigateTo('dashboard', null);
+  }, [navigateTo]);
+
   const clearAllData = useCallback(() => {
     try {
       clearGradebook();
@@ -498,13 +511,18 @@ export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       pushToast({ type: 'error', title: 'Could not clear browser storage. Check site permissions.' });
       return;
     }
-    setShowOnboarding(true);
-    setData(createEmptyData());
-    setToasts([]);
-    lastSaved.current = null;
-    setAssignmentEditor(null);
-    navigateTo('dashboard', null);
-  }, [navigateTo, pushToast]);
+    resetWorkspace();
+  }, [pushToast, resetWorkspace]);
+
+  // A second open tab must not write a deleted gradebook back on its next edit.
+  useEffect(() => {
+    const handleClear = (event: StorageEvent) => {
+      if ((event.key === STORAGE_KEY || event.key === null) && event.newValue === null &&
+          event.storageArea === localStorage) resetWorkspace();
+    };
+    window.addEventListener('storage', handleClear);
+    return () => window.removeEventListener('storage', handleClear);
+  }, [resetWorkspace]);
 
   const archiveCurrentSemester = useCallback((name: string) => {
     if (!data.subjects.length && !data.gpaCourses.length) {
