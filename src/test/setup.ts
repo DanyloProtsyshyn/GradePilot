@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
-import { afterEach } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
 
 function createMemoryStorage(): Storage {
   const store = new Map<string, string>();
@@ -85,6 +85,16 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
     disconnect() {}
   };
 }
+
+beforeEach(() => {
+  // jsdom has no layout engine, so give Recharts a measurable viewport.
+  const measure = HTMLElement.prototype.getBoundingClientRect;
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains('recharts-responsive-container')
+      ? new DOMRect(0, 0, 560, 240)
+      : measure.call(this);
+  });
+});
 
 afterEach(() => {
   cleanup();

@@ -223,13 +223,14 @@ export const SimulatorPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2.5">
-          <label className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-            Subject:
+          <label htmlFor="simulation-subject" className="text-sm font-medium text-slate-600 dark:text-slate-400">
+            Subject
           </label>
           <select
+            id="simulation-subject"
             value={subjectId}
             onChange={(e) => setSubjectId(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-900 shadow-sm outline-none focus:border-[#2563EB] dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+            className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-900 shadow-sm outline-none focus:border-[#2563EB] dark:border-slate-700 dark:bg-slate-900 dark:text-white"
           >
             {data.subjects.map((s) => (
               <option key={s.id} value={s.id}>
