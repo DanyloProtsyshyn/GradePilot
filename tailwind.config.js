@@ -6,9 +6,9 @@ export default {
     extend: {
       colors: {
         brand: {
-          blue: '#2563EB',
+          blue: '#4855ED',
           navy: '#0F172A',
-          bg: '#F8FAFC',
+          bg: '#F6F7FB',
           green: '#16A34A',
           orange: '#F59E0B',
           red: '#DC2626',
@@ -16,11 +16,11 @@ export default {
         },
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
-        mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+        sans: ['Inter Variable', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+        mono: ['ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       boxShadow: {
-        card: '0 1px 3px 0 rgba(15, 23, 42, 0.05), 0 1px 2px -1px rgba(15, 23, 42, 0.04)',
+        card: '0 2px 5px rgba(25, 36, 74, 0.035), 0 1px 2px rgba(25, 36, 74, 0.02)',
         'card-hover': '0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 4px 10px -4px rgba(15, 23, 42, 0.04)',
       },
     },

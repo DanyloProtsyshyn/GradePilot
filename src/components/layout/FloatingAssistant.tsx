@@ -1,21 +1,20 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Bot, ExternalLink, MessageSquareText, Send, Sparkles, X } from 'lucide-react';
+import { Bot, ExternalLink, Send, Sparkles, X } from 'lucide-react';
 import { useGradePilot } from '../../context/GradeContext';
 import { AssistantMessage, createAssistantProvider } from '../../services/aiAssistant';
 import { RichText } from '../ui/RichText';
 
 const QUICK_PROMPTS = [
-  'Why did my Biology grade decrease?',
   'Which subject should I focus on?',
   'What do I need to score to get an A?',
   'How much did my last test affect my grade?',
   'What should I do today?',
 ];
 
-export const FloatingAssistant: React.FC = () => {
+export const FloatingAssistant: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
   const { data, overall, activePage, setActivePage, openSubjectDetail } = useGradePilot();
-  const [open, setOpen] = useState(false);
+  const scrollArea = useRef<HTMLDivElement>(null);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -34,6 +33,10 @@ export const FloatingAssistant: React.FC = () => {
       mode: provider.mode,
     },
   ]);
+
+  useEffect(() => {
+    if (open && scrollArea.current) scrollArea.current.scrollTop = scrollArea.current.scrollHeight;
+  }, [messages, open, loading]);
 
   if (activePage === 'assistant') return null;
 
@@ -71,7 +74,7 @@ export const FloatingAssistant: React.FC = () => {
   };
 
   return (
-    <div className="fixed bottom-20 right-4 z-40 lg:bottom-6 lg:right-6">
+    <div className="fixed bottom-20 right-4 z-40 lg:bottom-4 lg:right-6">
       <AnimatePresence>
         {open && (
           <motion.div
@@ -79,7 +82,8 @@ export const FloatingAssistant: React.FC = () => {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 18, scale: 0.95 }}
             transition={{ duration: 0.18 }}
-            className="mb-3 flex h-[470px] w-[calc(100vw-2rem)] max-w-sm flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+            role="region" aria-label="AI Assistant"
+            className="flex h-[min(510px,calc(100dvh-7rem))] w-[calc(100vw-2rem)] max-w-sm flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900"
           >
             {/* Header */}
             <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/80 px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
@@ -102,18 +106,20 @@ export const FloatingAssistant: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    setOpen(false);
+                    onClose();
                     setActivePage('assistant');
                   }}
                   title="Open full AI Assistant page"
-                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 dark:hover:bg-slate-800"
+                  aria-label="Open full AI Assistant page"
+                  className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200/60 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                 >
                   <ExternalLink className="h-4 w-4" />
                 </button>
                 <button
                   type="button"
-                  onClick={() => setOpen(false)}
-                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 dark:hover:bg-slate-800"
+                  onClick={onClose}
+                  aria-label="Close assistant panel"
+                  className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200/60 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -121,7 +127,7 @@ export const FloatingAssistant: React.FC = () => {
             </div>
 
             {/* Messages */}
-            <div className="flex-1 space-y-3 overflow-y-auto p-3.5 text-xs">
+            <div ref={scrollArea} aria-live="polite" className="flex-1 space-y-3 overflow-y-auto p-3.5 text-xs">
               {messages.map((m) => (
                 <div
                   key={m.id}
@@ -143,7 +149,7 @@ export const FloatingAssistant: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => {
-                              setOpen(false);
+                              onClose();
                               openSubjectDetail(m.suggestedSubjectId!);
                             }}
                             className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[#2563EB] hover:underline dark:text-blue-400"
@@ -190,12 +196,13 @@ export const FloatingAssistant: React.FC = () => {
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask about your grades..."
+                autoFocus aria-label="Ask about your grades" placeholder="Ask about your grades..."
                 className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 outline-none focus:border-[#2563EB] focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
               <button
                 type="submit"
                 disabled={!input.trim() || loading}
+                aria-label="Send message"
                 className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#2563EB] text-white transition hover:bg-blue-700 disabled:opacity-40"
               >
                 <Send className="h-3.5 w-3.5" />
@@ -204,18 +211,6 @@ export const FloatingAssistant: React.FC = () => {
           </motion.div>
         )}
       </AnimatePresence>
-
-      <motion.button
-        whileHover={{ scale: 1.05 }}
-        whileTap={{ scale: 0.96 }}
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#2563EB] text-white shadow-lg shadow-blue-600/30 transition hover:bg-blue-700"
-        aria-label="Toggle AI Academic Assistant"
-      >
-        {open ? <X className="h-5 w-5" /> : <MessageSquareText className="h-5 w-5" />}
-      </motion.button>
     </div>
   );
 };
-

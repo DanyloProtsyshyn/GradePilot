@@ -150,29 +150,33 @@ export const SubjectModal: React.FC<SubjectModalProps> = ({
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
-          <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-[#DC2626] dark:border-red-800/60 dark:bg-red-950/50 dark:text-red-300">
+          <div
+            role="alert"
+            className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-[#DC2626] dark:border-red-800/60 dark:bg-red-950/50 dark:text-red-300"
+          >
             {error}
           </div>
         )}
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+          <label className="block sm:col-span-2">
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
               Subject Name *
-            </label>
+            </span>
             <input
               type="text"
+              data-initial-focus
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g., AP Calculus AB"
               className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-[#2563EB] focus:bg-white focus:ring-2 focus:ring-blue-500/15 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
-          </div>
+          </label>
 
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
               Course Code (Optional)
-            </label>
+            </span>
             <input
               type="text"
               value={code}
@@ -180,12 +184,12 @@ export const SubjectModal: React.FC<SubjectModalProps> = ({
               placeholder="e.g., MATH-401"
               className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-[#2563EB] focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
-          </div>
+          </label>
 
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
               Teacher / Instructor (Optional)
-            </label>
+            </span>
             <input
               type="text"
               value={teacher}
@@ -193,12 +197,12 @@ export const SubjectModal: React.FC<SubjectModalProps> = ({
               placeholder="e.g., Dr. Alan Vance"
               className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-[#2563EB] focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
-          </div>
+          </label>
 
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
               Credits
-            </label>
+            </span>
             <input
               type="number"
               step="0.5"
@@ -208,12 +212,12 @@ export const SubjectModal: React.FC<SubjectModalProps> = ({
               onChange={(e) => setCredits(e.target.value)}
               className="font-mono-num w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-[#2563EB] focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
-          </div>
+          </label>
 
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
               Course Weighting
-            </label>
+            </span>
             <select
               value={weighting}
               onChange={(e) => setWeighting(e.target.value as CourseWeighting)}
@@ -223,12 +227,12 @@ export const SubjectModal: React.FC<SubjectModalProps> = ({
               <option value="honors">Honors (+GPA Bonus)</option>
               <option value="ap_ib">AP / IB / Dual Enrollment</option>
             </select>
-          </div>
+          </label>
 
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
               Target Grade (%)
-            </label>
+            </span>
             <input
               type="number"
               min="0"
@@ -237,12 +241,12 @@ export const SubjectModal: React.FC<SubjectModalProps> = ({
               onChange={(e) => setTargetGrade(e.target.value)}
               className="font-mono-num w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-[#2563EB] focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
-          </div>
+          </label>
 
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
               Grading System
-            </label>
+            </span>
             <select
               value={gradingMode}
               onChange={(e) => setGradingMode(e.target.value as GradingMode)}
@@ -251,7 +255,7 @@ export const SubjectModal: React.FC<SubjectModalProps> = ({
               <option value="weighted_categories">Weighted Categories</option>
               <option value="total_points">Total Points</option>
             </select>
-          </div>
+          </label>
         </div>
 
         {/* Color Selector */}
@@ -259,11 +263,13 @@ export const SubjectModal: React.FC<SubjectModalProps> = ({
           <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
             Subject Color
           </label>
-          <div className="flex flex-wrap gap-2.5">
+          <div className="flex flex-wrap gap-2.5" role="radiogroup" aria-label="Subject color">
             {SUBJECT_COLORS.map((c) => (
               <button
                 key={c}
                 type="button"
+                role="radio"
+                aria-checked={color === c}
                 onClick={() => setColor(c)}
                 className={`h-7 w-7 rounded-full transition-transform ${
                   color === c ? 'scale-110 ring-2 ring-slate-900 ring-offset-2 dark:ring-white dark:ring-offset-slate-900' : 'hover:scale-105'

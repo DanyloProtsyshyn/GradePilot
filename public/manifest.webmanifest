@@ -4,6 +4,6 @@
   "description": "Academic grades, deadlines, and study planning.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#F8FAFC",
-  "theme_color": "#2563EB"
+  "background_color": "#F6F7FB",
+  "theme_color": "#4855ED"
 }

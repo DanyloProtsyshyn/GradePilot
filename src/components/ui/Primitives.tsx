@@ -1,21 +1,21 @@
-import React, { useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-react';
 import { ToastMessage } from '../../context/GradeContext';
 
 export function getGradeColorClass(pct: number | null): string {
-  if (pct === null) return 'text-slate-400 dark:text-slate-500';
-  if (pct >= 90) return 'text-[#16A34A] dark:text-emerald-400';
+  if (pct === null) return 'text-slate-500 dark:text-slate-400';
+  if (pct >= 90) return 'text-[#15803D] dark:text-emerald-400';
   if (pct >= 80) return 'text-[#2563EB] dark:text-blue-400';
-  if (pct >= 70) return 'text-[#F59E0B] dark:text-amber-400';
+  if (pct >= 70) return 'text-[#B45309] dark:text-amber-400';
   return 'text-[#DC2626] dark:text-red-400';
 }
 
 export function getGradeBgBadgeClass(pct: number | null): string {
   if (pct === null) return 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300';
-  if (pct >= 90) return 'bg-emerald-50 text-[#16A34A] border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-400 dark:border-emerald-800/60';
+  if (pct >= 90) return 'bg-emerald-50 text-[#15803D] border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-400 dark:border-emerald-800/60';
   if (pct >= 80) return 'bg-blue-50 text-[#2563EB] border-blue-200 dark:bg-blue-950/50 dark:text-blue-400 dark:border-blue-800/60';
-  if (pct >= 70) return 'bg-amber-50 text-[#D97706] border-amber-200 dark:bg-amber-950/50 dark:text-amber-400 dark:border-amber-800/60';
+  if (pct >= 70) return 'bg-amber-50 text-[#B45309] border-amber-200 dark:bg-amber-950/50 dark:text-amber-400 dark:border-amber-800/60';
   return 'bg-red-50 text-[#DC2626] border-red-200 dark:bg-red-950/50 dark:text-red-400 dark:border-red-800/60';
 }
 
@@ -30,7 +30,7 @@ export const Card: React.FC<{
       onClick={onClick}
       whileHover={hover ? { y: -2 } : undefined}
       transition={{ duration: 0.18 }}
-      className={`rounded-2xl border border-slate-200/80 bg-white shadow-card dark:border-slate-800 dark:bg-slate-900/90 ${
+      className={`min-w-0 rounded-2xl border border-slate-200/80 bg-white shadow-card dark:border-slate-800 dark:bg-slate-900/90 ${
         hover ? 'cursor-pointer transition-shadow hover:shadow-card-hover' : ''
       } ${className}`}
     >
@@ -47,12 +47,13 @@ export const AnimatedNumber: React.FC<{
   className?: string;
 }> = ({ value, decimals = 2, prefix = '', suffix = '', className = '' }) => {
   const [display, setDisplay] = useState(value);
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     let frameId: number;
     const start = display;
     const diff = value - start;
-    if (Math.abs(diff) < 0.001) {
+    if (reduceMotion || Math.abs(diff) < 0.001) {
       setDisplay(value);
       return;
     }
@@ -75,7 +76,7 @@ export const AnimatedNumber: React.FC<{
     frameId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frameId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value]);
+  }, [value, reduceMotion]);
 
   return (
     <span className={`font-mono-num ${className}`}>
@@ -131,61 +132,118 @@ export const Badge: React.FC<{
   );
 };
 
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+// Native dialogs keep keyboard focus inside the overlay and restore it on close.
+export function Dialog({
+  label,
+  labelledBy,
+  onClose,
+  dismissible = true,
+  className,
+  children,
+}: {
+  label?: string;
+  labelledBy?: string;
+  onClose: () => void;
+  dismissible?: boolean;
+  className: string;
+  children: React.ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+
+  useLayoutEffect(() => {
+    const dialog = ref.current!;
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    if (!dialog.open) dialog.showModal();
+    const initial =
+      dialog.querySelector<HTMLElement>('[data-initial-focus]') ??
+      dialog.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+    initial?.focus();
+    return () => {
+      if (dialog.open) dialog.close();
+      if (previouslyFocused && previouslyFocused.isConnected) {
+        previouslyFocused.focus();
+      }
+    };
+  }, []);
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDialogElement>) => {
+    if (event.key !== 'Tab') return;
+    const dialog = ref.current;
+    if (!dialog) return;
+    const focusables = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+      (el) => el.offsetParent !== null || el.getClientRects().length > 0
+    );
+    if (focusables.length === 0) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
+  return (
+    <dialog
+      ref={ref}
+      aria-label={labelledBy ? undefined : label}
+      aria-labelledby={labelledBy}
+      aria-modal="true"
+      className={className}
+      onKeyDown={handleKeyDown}
+      onCancel={(event) => {
+        event.preventDefault();
+        if (dismissible) onClose();
+      }}
+      onClick={(event) => {
+        if (dismissible && event.target === event.currentTarget) onClose();
+      }}
+    >
+      {children}
+    </dialog>
+  );
+}
+
 export const Modal: React.FC<{
   open: boolean;
   onClose: () => void;
   title: string;
   subtitle?: string;
   maxWidth?: string;
+  dismissible?: boolean;
   children: React.ReactNode;
-}> = ({ open, onClose, title, subtitle, maxWidth = 'max-w-lg', children }) => {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    if (open) window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-
+}> = ({ open, onClose, title, subtitle, maxWidth = 'max-w-lg', dismissible = true, children }) => {
+  const titleId = useId();
+  if (!open) return null;
   return (
-    <AnimatePresence>
-      {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm"
-          />
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 10 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 10 }}
-            transition={{ duration: 0.18 }}
-            className={`relative z-10 w-full ${maxWidth} max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900`}
-          >
-            <div className="mb-5 flex items-start justify-between gap-4">
-              <div>
-                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">{title}</h2>
-                {subtitle && (
-                  <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-                aria-label="Close modal"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            {children}
-          </motion.div>
+    <Dialog
+      labelledBy={titleId}
+      onClose={onClose}
+      dismissible={dismissible}
+      className={`overlay w-[calc(100%-1.5rem)] ${maxWidth}`}
+    >
+      <div className="px-4 pb-5 sm:px-6 sm:pb-6">
+        <div className="sticky top-0 z-10 mb-4 flex items-start justify-between gap-3 border-b border-slate-100 bg-white py-4 dark:border-slate-800 dark:bg-slate-900">
+          <div>
+            <h2 id={titleId} className="text-xl font-semibold tracking-tight text-slate-900 dark:text-white">
+              {title}
+            </h2>
+            {subtitle && <p className="mt-1 text-[13px] text-slate-500 dark:text-slate-400">{subtitle}</p>}
+          </div>
+          {dismissible && (
+            <button type="button" onClick={onClose} className="icon-button -mr-2 -mt-1" aria-label="Close modal">
+              <X size={19} />
+            </button>
+          )}
         </div>
-      )}
-    </AnimatePresence>
+        {children}
+      </div>
+    </Dialog>
   );
 };
 
@@ -226,6 +284,7 @@ export const ConfirmDialog: React.FC<{
         <div className="flex justify-end gap-2.5">
           <button
             type="button"
+            data-initial-focus={danger ? true : undefined}
             onClick={onClose}
             className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
           >
@@ -233,6 +292,7 @@ export const ConfirmDialog: React.FC<{
           </button>
           <button
             type="button"
+            data-initial-focus={!danger ? true : undefined}
             onClick={() => {
               onConfirm();
               onClose();
@@ -274,7 +334,7 @@ export const ToastContainer: React.FC<{
   onDismiss: (id: string) => void;
 }> = ({ toasts, onDismiss }) => {
   return (
-    <div className="pointer-events-none fixed bottom-4 right-4 z-[60] flex flex-col gap-2 sm:bottom-6 sm:right-6">
+    <div aria-live="polite" className="pointer-events-none fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-[60] flex max-w-[min(24rem,90vw)] flex-col gap-2 lg:bottom-6 lg:right-6">
       <AnimatePresence>
         {toasts.map((t) => {
           const Icon =
@@ -296,6 +356,8 @@ export const ToastContainer: React.FC<{
           return (
             <motion.div
               key={t.id}
+              role="status"
+              aria-atomic="true"
               initial={{ opacity: 0, y: 16, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 10, scale: 0.95 }}
@@ -311,6 +373,7 @@ export const ToastContainer: React.FC<{
               <button
                 type="button"
                 onClick={() => onDismiss(t.id)}
+                aria-label="Dismiss notification"
                 className="ml-2 rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"
               >
                 <X className="h-4 w-4" />

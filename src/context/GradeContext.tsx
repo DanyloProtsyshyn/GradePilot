@@ -12,6 +12,7 @@ import { createSampleData } from '../data/sampleData';
 import { calculateOverallStats } from '../engine/gradeEngine';
 
 const STORAGE_KEY = 'gradepilot_data_v1';
+const ONBOARDING_KEY = 'gradepilot_onboarding_done_v1';
 
 export type PageId =
   | 'dashboard'
@@ -26,13 +27,22 @@ export type PageId =
   | 'gpa-calculator'
   | 'simulator'
   | 'assistant'
-  | 'settings';
+  | 'settings'
+  | 'privacy'
+  | 'terms';
 
 export interface ToastMessage {
   id: string;
   type: 'success' | 'error' | 'info' | 'warning';
   title: string;
   description?: string;
+}
+
+interface AssignmentEditor {
+  subjectId?: string;
+  assignment?: Assignment;
+  recordScore?: boolean;
+  dueDate?: string;
 }
 
 interface GradeContextValue {
@@ -51,8 +61,17 @@ interface GradeContextValue {
 
   // Assignment CRUD
   addAssignment: (assignment: Omit<Assignment, 'id' | 'createdAt' | 'updatedAt'>) => Assignment;
+  addAssignmentsBulk: (assignments: Array<Omit<Assignment, 'id' | 'createdAt' | 'updatedAt'>>) => Assignment[];
   updateAssignment: (id: string, updates: Partial<Assignment>) => void;
   deleteAssignment: (id: string) => void;
+
+  // Onboarding
+  showOnboarding: boolean;
+  completeOnboarding: (options: {
+    mode: 'demo' | 'fresh';
+    studentName: string;
+    activeScaleId: string;
+  }) => void;
 
   // GPA Calculator courses
   setGpaCourses: (courses: GpaCalculatorCourse[]) => void;
@@ -70,11 +89,10 @@ interface GradeContextValue {
   pushToast: (toast: Omit<ToastMessage, 'id'>) => void;
   dismissToast: (id: string) => void;
 
-  // Quick Add Assignment Modal Trigger
-  quickAddOpen: boolean;
-  quickAddSubjectId: string | null;
-  openQuickAddAssignment: (subjectId?: string) => void;
-  closeQuickAddAssignment: () => void;
+  assignmentEditor: AssignmentEditor | null;
+  openQuickAddAssignment: (subjectId?: string, dueDate?: string) => void;
+  openAssignment: (assignment: Assignment, recordScore?: boolean) => void;
+  closeAssignment: () => void;
 }
 
 const GradeContext = createContext<GradeContextValue | null>(null);
@@ -107,13 +125,23 @@ function loadInitialData(): GradePilotData {
   return createSampleData();
 }
 
+function shouldShowOnboarding(): boolean {
+  try {
+    if (localStorage.getItem(ONBOARDING_KEY) === '1') return false;
+    if (localStorage.getItem(STORAGE_KEY)) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [data, setData] = useState<GradePilotData>(loadInitialData);
+  const [showOnboarding, setShowOnboarding] = useState<boolean>(shouldShowOnboarding);
   const [activePage, setActivePageState] = useState<PageId>('dashboard');
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
-  const [quickAddOpen, setQuickAddOpen] = useState(false);
-  const [quickAddSubjectId, setQuickAddSubjectId] = useState<string | null>(null);
+  const [assignmentEditor, setAssignmentEditor] = useState<AssignmentEditor | null>(null);
 
   // Persist to LocalStorage whenever data changes
   useEffect(() => {
@@ -156,9 +184,7 @@ export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const setActivePage = useCallback((page: PageId) => {
     setActivePageState(page);
-    if (page !== 'subjects') {
-      setSelectedSubjectId(null);
-    }
+    setSelectedSubjectId(null);
   }, []);
 
   const openSubjectDetail = useCallback((subjectId: string) => {
@@ -233,6 +259,85 @@ export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }));
       pushToast({ type: 'success', title: `Saved "${newAssign.title}"` });
       return newAssign;
+    },
+    [pushToast]
+  );
+
+  const addAssignmentsBulk = useCallback(
+    (inputs: Array<Omit<Assignment, 'id' | 'createdAt' | 'updatedAt'>>) => {
+      if (inputs.length === 0) return [];
+      const now = new Date().toISOString();
+      const created: Assignment[] = inputs.map((input, idx) => ({
+        ...input,
+        id: `assign-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+        createdAt: now,
+        updatedAt: now,
+      }));
+      setData((prev) => ({
+        ...prev,
+        assignments: [...prev.assignments, ...created],
+      }));
+      pushToast({
+        type: 'success',
+        title: `Added ${created.length} assignment${created.length === 1 ? '' : 's'}`,
+      });
+      return created;
+    },
+    [pushToast]
+  );
+
+  const completeOnboarding = useCallback(
+    ({
+      mode,
+      studentName,
+      activeScaleId,
+    }: {
+      mode: 'demo' | 'fresh';
+      studentName: string;
+      activeScaleId: string;
+    }) => {
+      try {
+        localStorage.setItem(ONBOARDING_KEY, '1');
+      } catch {
+        // Ignore storage errors
+      }
+      const trimmedName = studentName.trim();
+      if (mode === 'demo') {
+        const sample = createSampleData();
+        setData({
+          ...sample,
+          settings: {
+            ...sample.settings,
+            studentName: trimmedName || sample.settings.studentName,
+            activeScaleId,
+          },
+        });
+        setActivePageState('dashboard');
+        pushToast({ type: 'success', title: 'Welcome! Demo data loaded.' });
+      } else {
+        const sample = createSampleData();
+        setData({
+          ...sample,
+          settings: {
+            ...sample.settings,
+            studentName: trimmedName || 'Student',
+            schoolName: '',
+            gradeLevel: 'Student',
+            activeScaleId,
+          },
+          subjects: [],
+          assignments: [],
+          gpaCourses: [],
+          semesterArchives: [],
+        });
+        setActivePageState('data-entry');
+        pushToast({
+          type: 'success',
+          title: 'Workspace ready — add your first subject!',
+        });
+      }
+      setSelectedSubjectId(null);
+      setShowOnboarding(false);
     },
     [pushToast]
   );
@@ -354,15 +459,15 @@ export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     pushToast({ type: 'success', title: `${archive.name} archived — ready for a new semester` });
   }, [data, overall, pushToast]);
 
-  const openQuickAddAssignment = useCallback((subjectId?: string) => {
-    setQuickAddSubjectId(subjectId ?? null);
-    setQuickAddOpen(true);
+  const openQuickAddAssignment = useCallback((subjectId?: string, dueDate?: string) => {
+    setAssignmentEditor({ subjectId, dueDate });
   }, []);
 
-  const closeQuickAddAssignment = useCallback(() => {
-    setQuickAddOpen(false);
-    setQuickAddSubjectId(null);
+  const openAssignment = useCallback((assignment: Assignment, recordScore = false) => {
+    setAssignmentEditor({ assignment, recordScore });
   }, []);
+
+  const closeAssignment = useCallback(() => setAssignmentEditor(null), []);
 
   const value: GradeContextValue = {
     data,
@@ -376,8 +481,11 @@ export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     updateSubject,
     deleteSubject,
     addAssignment,
+    addAssignmentsBulk,
     updateAssignment,
     deleteAssignment,
+    showOnboarding,
+    completeOnboarding,
     setGpaCourses,
     updateSettings,
     exportDataJson,
@@ -388,10 +496,10 @@ export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     toasts,
     pushToast,
     dismissToast,
-    quickAddOpen,
-    quickAddSubjectId,
+    assignmentEditor,
+    openAssignment,
     openQuickAddAssignment,
-    closeQuickAddAssignment,
+    closeAssignment,
   };
 
   return <GradeContext.Provider value={value}>{children}</GradeContext.Provider>;

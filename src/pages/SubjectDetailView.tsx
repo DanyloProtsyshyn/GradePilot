@@ -23,7 +23,6 @@ import {
 } from 'recharts';
 import { useGradePilot } from '../context/GradeContext';
 import { CATEGORY_LABELS, getAssignmentPercentage } from '../engine/gradeEngine';
-import { Assignment } from '../types/grade';
 import {
   AnimatedNumber,
   Badge,
@@ -34,7 +33,6 @@ import {
   getGradeColorClass,
   ProgressBar,
 } from '../components/ui/Primitives';
-import { AssignmentModal } from '../components/modals/AssignmentModal';
 import { SubjectModal } from '../components/modals/SubjectModal';
 
 export const SubjectDetailView: React.FC<{ subjectId: string }> = ({ subjectId }) => {
@@ -44,8 +42,8 @@ export const SubjectDetailView: React.FC<{ subjectId: string }> = ({ subjectId }
     closeSubjectDetail,
     updateSubject,
     deleteSubject,
-    addAssignment,
-    updateAssignment,
+    openQuickAddAssignment,
+    openAssignment,
     deleteAssignment,
     setActivePage,
   } = useGradePilot();
@@ -65,8 +63,6 @@ export const SubjectDetailView: React.FC<{ subjectId: string }> = ({ subjectId }
 
   const [editSubjectOpen, setEditSubjectOpen] = useState(false);
   const [deleteSubjectConfirm, setDeleteSubjectConfirm] = useState(false);
-  const [assignmentModalOpen, setAssignmentModalOpen] = useState(false);
-  const [editingAssignment, setEditingAssignment] = useState<Assignment | null>(null);
   const [deletingAssignmentId, setDeletingAssignmentId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<'all' | 'completed' | 'missing' | 'upcoming'>('all');
 
@@ -174,10 +170,7 @@ export const SubjectDetailView: React.FC<{ subjectId: string }> = ({ subjectId }
           </button>
           <button
             type="button"
-            onClick={() => {
-              setEditingAssignment(null);
-              setAssignmentModalOpen(true);
-            }}
+            onClick={() => openQuickAddAssignment(subject.id)}
             className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-3.5 py-2 text-xs font-medium text-white shadow-sm hover:bg-blue-700"
           >
             <Plus className="h-3.5 w-3.5" />
@@ -584,10 +577,7 @@ export const SubjectDetailView: React.FC<{ subjectId: string }> = ({ subjectId }
                         <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
-                            onClick={() => {
-                              setEditingAssignment(a);
-                              setAssignmentModalOpen(true);
-                            }}
+                            onClick={() => openAssignment(a)}
                             className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                             aria-label="Edit assignment"
                           >
@@ -618,24 +608,6 @@ export const SubjectDetailView: React.FC<{ subjectId: string }> = ({ subjectId }
         onClose={() => setEditSubjectOpen(false)}
         editingSubject={subject}
         onSave={(payload) => updateSubject(subject.id, payload)}
-      />
-
-      <AssignmentModal
-        open={assignmentModalOpen}
-        onClose={() => {
-          setAssignmentModalOpen(false);
-          setEditingAssignment(null);
-        }}
-        subjects={data.subjects}
-        defaultSubjectId={subject.id}
-        editingAssignment={editingAssignment}
-        onSave={(payload) => {
-          if (editingAssignment) {
-            updateAssignment(editingAssignment.id, payload);
-          } else {
-            addAssignment(payload);
-          }
-        }}
       />
 
       <ConfirmDialog

@@ -1,596 +1,225 @@
-import React, { useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  BarChart3,
-  Bell,
-  BookOpen,
-  Bot,
-  Calculator,
-  Calendar,
-  Trophy,
-  ClipboardCheck,
-  Archive,
-  PencilLine,
-  Compass,
-  FlaskConical,
-  LayoutDashboard,
-  Menu,
-  Moon,
-  Plus,
-  Search,
-  Settings,
-  Sun,
-  X,
+  Archive, Bell, BookOpen, CalendarDays, ChevronDown, GraduationCap, LayoutDashboard,
+  Menu, Moon, PanelLeft, Plus, Search, Settings, Sparkles, Sun, UserRound,
 } from 'lucide-react';
 import { PageId, useGradePilot } from '../../context/GradeContext';
-import { CATEGORY_LABELS } from '../../engine/gradeEngine';
-import { getGradeBgBadgeClass } from '../ui/Primitives';
+import { dateKey, shortDate } from '../../utils/dates';
+import { Dialog } from '../ui/Primitives';
+import { Brand, Navigation, pages } from './Navigation';
+import { FloatingAssistant } from './FloatingAssistant';
+import { SearchDialog } from './SearchDialog';
 
-interface NavItem {
-  id: PageId;
-  label: string;
-  shortLabel: string;
-  icon: React.FC<{ className?: string }>;
+type Popup = 'alerts' | 'profile' | 'period';
+
+function HeaderControls() {
+  const { data, overall, setActivePage, openSubjectDetail, openAssignment, updateSettings } = useGradePilot();
+  const { settings } = data;
+  const [popup, setPopup] = useState<Popup | null>(null);
+  const controls = useRef<HTMLDivElement>(null);
+  const dark = settings.theme === 'dark';
+  const toggle = (name: Popup) => setPopup((old) => old === name ? null : name);
+  const go = (page: PageId) => { setPopup(null); setActivePage(page); };
+  const initials = settings.studentName.trim().split(/\s+/).map((name) => name[0]).join('').slice(0, 2).toUpperCase();
+
+  useEffect(() => {
+    if (!popup) return;
+    const outside = (event: Event) => {
+      if (!controls.current?.contains(event.target as Node)) setPopup(null);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        controls.current?.querySelector<HTMLButtonElement>('[aria-expanded="true"]')?.focus();
+        setPopup(null);
+      }
+    };
+    document.addEventListener('keydown', escape);
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('focusin', outside);
+    return () => {
+      document.removeEventListener('keydown', escape);
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('focusin', outside);
+    };
+  }, [popup]);
+
+  const alerts = settings.notificationsEnabled ? [
+    ...overall.attentionSubjects.map((sa) => ({
+      title: sa.subject.name, detail: sa.attentionReasons.join(' · '),
+      color: sa.missingCount ? '#e34d64' : '#f59e0b', run: () => openSubjectDetail(sa.subject.id),
+    })),
+    ...data.assignments.filter((a) => a.status === 'upcoming').sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3)
+      .map((a) => ({
+        title: a.title, detail: (a.date < dateKey() ? 'Overdue · ' : 'Due ') + shortDate(a.date),
+        color: '#5064ed', run: () => openAssignment(a),
+      })),
+  ] : [];
+
+  const popover = 'overlay absolute top-full z-30 mt-2 p-2 text-sm';
+  return (
+    <div className="relative flex shrink-0 items-center gap-0.5 sm:gap-1.5" ref={controls}>
+      <div className="relative hidden sm:block">
+        <button type="button" className="flex h-10 items-center gap-2 rounded-lg px-2 text-[13px] font-medium text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"
+          aria-expanded={popup === 'period'} onClick={() => toggle('period')}>
+          <CalendarDays size={17} className="text-slate-500 dark:text-slate-400" />
+          <span className="max-w-44 truncate">{settings.academicPeriod || 'Current semester'}</span>
+          <ChevronDown size={14} />
+        </button>
+        {popup === 'period' && (
+          <div className={popover + ' left-0 w-60'}>
+            <div className="px-3 py-2 text-xs text-slate-500 dark:text-slate-400">Academic year {settings.academicYear}</div>
+            <button className="panel-row p-3" onClick={() => go('data-entry')}><GraduationCap size={16}/>Edit semester</button>
+            <button className="panel-row p-3" onClick={() => go('semesters')}><Archive size={16}/>Semester archive</button>
+          </div>
+        )}
+      </div>
+      <button type="button" className="icon-button max-[360px]:hidden" aria-label={dark ? 'Use light theme' : 'Use dark theme'}
+        onClick={() => { setPopup(null); updateSettings({ theme: dark ? 'light' : 'dark' }); }}>
+        {dark ? <Sun size={20} /> : <Moon size={19} />}
+      </button>
+      <button type="button" className="icon-button relative" aria-label="Notifications" aria-expanded={popup === 'alerts'} onClick={() => toggle('alerts')}>
+        <Bell size={20} />
+        {alerts.length > 0 && <span className="absolute right-[9px] top-2 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-900" />}
+      </button>
+      {popup === 'alerts' && (
+        <div className={popover + ' right-0 max-h-[70dvh] w-[min(22rem,calc(100vw-2rem))] sm:right-12'}>
+          <h2 className="px-3 py-2 font-semibold">Notifications</h2>
+          {alerts.map((alert, i) => (
+            <button key={i} className="panel-row items-start p-3" onClick={() => { setPopup(null); alert.run(); }}>
+              <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: alert.color }} />
+              <span className="break-words font-medium">{alert.title}
+                <span className="mt-0.5 block text-xs font-normal leading-relaxed text-slate-500 dark:text-slate-400">{alert.detail}</span>
+              </span>
+            </button>
+          ))}
+          {!alerts.length && <p className="p-3 text-slate-500">{settings.notificationsEnabled ? 'You’re all caught up.' : 'Notifications are off in Settings.'}</p>}
+        </div>
+      )}
+      <span className="mx-2 hidden h-7 w-px bg-slate-200 dark:bg-slate-700 sm:block" />
+      <button type="button" aria-label="Profile menu" aria-expanded={popup === 'profile'} onClick={() => toggle('profile')}
+        className="flex items-center gap-2.5 rounded-lg p-1 text-left hover:bg-slate-50 dark:hover:bg-slate-800">
+        {settings.studentName === 'Maya Chen' && settings.studentEmail === 'maya.chen@lincolnprep.edu' ?
+          <img className="h-9 w-9 rounded-full" src="/student.svg" alt="" /> :
+          <span className="grid h-9 w-9 place-items-center rounded-full bg-indigo-100 text-sm font-semibold text-indigo-700">{initials || 'GP'}</span>}
+        <span className="hidden max-w-36 xl:block">
+          <span className="block truncate text-sm font-semibold tracking-tight">{settings.studentName || 'Student'}</span>
+          <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{settings.gradeLevel}</span>
+        </span>
+        <ChevronDown size={15} className="ml-1 hidden text-slate-500 md:block" />
+      </button>
+      {popup === 'profile' && (
+        <div className={popover + ' right-0 w-60'}>
+          <div className="border-b border-slate-100 p-3 dark:border-slate-800">
+            <p className="truncate font-semibold">{settings.studentName}</p>
+            <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">{settings.schoolName}</p>
+          </div>
+          <button className="panel-row p-3" onClick={() => go('data-entry')}><UserRound size={16}/>Academic profile</button>
+          <button className="panel-row p-3" onClick={() => go('settings')}><Settings size={16}/>Settings</button>
+        </div>
+      )}
+    </div>
+  );
 }
 
-const NAV_ITEMS: NavItem[] = [
-  { id: 'dashboard', label: 'Dashboard', shortLabel: 'Home', icon: LayoutDashboard },
-  { id: 'subjects', label: 'My Subjects', shortLabel: 'Subjects', icon: BookOpen },
-  { id: 'analytics', label: 'Grade Analytics', shortLabel: 'Analytics', icon: BarChart3 },
-  { id: 'calendar', label: 'Deadline Calendar', shortLabel: 'Calendar', icon: Calendar },
-  { id: 'achievements', label: 'Achievements', shortLabel: 'Wins', icon: Trophy },
-  { id: 'planner', label: 'Study Planner', shortLabel: 'Plan', icon: ClipboardCheck },
-  { id: 'reports', label: 'Reports & Forecast', shortLabel: 'Reports', icon: BarChart3 },
-  { id: 'semesters', label: 'Semesters & Archive', shortLabel: 'Archive', icon: Archive },
-  { id: 'data-entry', label: 'Enter Your Data', shortLabel: 'My Data', icon: PencilLine },
-  { id: 'gpa-calculator', label: 'GPA Calculator', shortLabel: 'GPA', icon: Calculator },
-  { id: 'simulator', label: 'Grade Simulator', shortLabel: 'Simulator', icon: FlaskConical },
-  { id: 'assistant', label: 'AI Assistant', shortLabel: 'AI', icon: Bot },
-  { id: 'settings', label: 'Settings', shortLabel: 'Settings', icon: Settings },
-];
+const shortcuts = [
+  { id: 'dashboard', label: 'Home', icon: LayoutDashboard },
+  { id: 'subjects', label: 'Subjects', icon: BookOpen },
+  { id: 'calendar', label: 'Calendar', icon: CalendarDays },
+  { id: 'assistant', label: 'Assistant', icon: Sparkles },
+] as const;
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const {
-    data,
-    overall,
-    activePage,
-    setActivePage,
-    openSubjectDetail,
-    updateSettings,
-    openQuickAddAssignment,
-  } = useGradePilot();
+  const { data, activePage, selectedSubjectId, setActivePage, openQuickAddAssignment } = useGradePilot();
+  const [drawer, setDrawer] = useState(false);
+  const [search, setSearch] = useState(false);
+  const [compact, setCompact] = useState(false);
+  const [chat, setChat] = useState(false);
 
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchFocused, setSearchFocused] = useState(false);
-  const [notifOpen, setNotifOpen] = useState(false);
+  useEffect(() => {
+    document.title = pages.find((item) => item.id === activePage)?.label + ' · GradePilot';
+    setDrawer(false);
+    setChat(false);
+    window.scrollTo(0, 0);
+  }, [activePage, selectedSubjectId]);
 
-  const searchResults = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return { subjects: [], assignments: [] };
-    const subjects = overall.subjectAnalytics
-      .filter(
-        (s) =>
-          s.subject.name.toLowerCase().includes(q) ||
-          (s.subject.code && s.subject.code.toLowerCase().includes(q)) ||
-          (s.subject.teacher && s.subject.teacher.toLowerCase().includes(q))
-      )
-      .slice(0, 4);
-    const subjectMap = new Map(data.subjects.map((s) => [s.id, s]));
-    const assignments = data.assignments
-      .filter(
-        (a) =>
-          a.title.toLowerCase().includes(q) ||
-          CATEGORY_LABELS[a.category].toLowerCase().includes(q)
-      )
-      .slice(0, 5)
-      .map((a) => ({
-        assignment: a,
-        subject: subjectMap.get(a.subjectId),
-      }));
-    return { subjects, assignments };
-  }, [searchQuery, overall.subjectAnalytics, data.subjects, data.assignments]);
+  useEffect(() => {
+    const handleKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        if (!document.querySelector('dialog[open]')) setSearch(true);
+      }
+      if (event.key === 'Escape') setChat(false);
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, []);
 
-  const notifications = useMemo(() => {
-    if (!data.settings.notificationsEnabled) return [];
-    const items: Array<{
-      id: string;
-      title: string;
-      detail: string;
-      tone: 'danger' | 'warning' | 'info';
-      subjectId?: string;
-    }> = [];
-
-    for (const sa of overall.attentionSubjects) {
-      items.push({
-        id: `attn-${sa.subject.id}`,
-        title: `${sa.subject.name} needs attention`,
-        detail: sa.attentionReasons[0] ?? 'Grade below target',
-        tone: sa.missingCount > 0 ? 'danger' : 'warning',
-        subjectId: sa.subject.id,
-      });
-    }
-
-    const upcoming = data.assignments
-      .filter((a) => a.status === 'upcoming')
-      .sort((a, b) => a.date.localeCompare(b.date))
-      .slice(0, 3);
-    const subjMap = new Map(data.subjects.map((s) => [s.id, s]));
-    for (const u of upcoming) {
-      const subj = subjMap.get(u.subjectId);
-      items.push({
-        id: `up-${u.id}`,
-        title: `Upcoming: ${u.title}`,
-        detail: `${subj?.name ?? 'Subject'} • Due ${u.date}`,
-        tone: 'info',
-        subjectId: u.subjectId,
-      });
-    }
-    return items;
-  }, [
-    data.settings.notificationsEnabled,
-    overall.attentionSubjects,
-    data.assignments,
-    data.subjects,
-  ]);
-
-  const initials = data.settings.studentName
-    .split(' ')
-    .map((n) => n[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
-
-  const toggleTheme = () => {
-    updateSettings({ theme: data.settings.theme === 'dark' ? 'light' : 'dark' });
-  };
+  const toggleChat = () => activePage === 'assistant' ? setActivePage('assistant') : setChat(!chat);
+  const add = () => data.subjects.length ? openQuickAddAssignment(selectedSubjectId ?? undefined) : setActivePage('subjects');
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] dark:bg-[#0B1120] dark:text-slate-100">
-      {/* Desktop Fixed Sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900 lg:flex">
-        {/* Brand */}
-        <div className="flex h-16 items-center gap-3 border-b border-slate-100 px-5 dark:border-slate-800">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#2563EB] to-blue-700 text-white shadow-sm">
-            <Compass className="h-5 w-5" />
-          </div>
-          <div>
-            <span className="text-base font-bold tracking-tight text-[#0F172A] dark:text-white">
-              GradePilot
-            </span>
-            <span className="block text-[11px] font-medium text-slate-400">
-              Academic Intelligence
-            </span>
-          </div>
-        </div>
-
-        {/* Navigation */}
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = activePage === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setActivePage(item.id)}
-                className={`group relative flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all ${
-                  active
-                    ? 'bg-blue-50 text-[#2563EB] dark:bg-blue-950/60 dark:text-blue-400'
-                    : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-100'
-                }`}
-              >
-                {active && (
-                  <motion.div
-                    layoutId="sidebar-active-pill"
-                    className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r-full bg-[#2563EB]"
-                  />
-                )}
-                <Icon
-                  className={`h-[18px] w-[18px] transition-colors ${
-                    active ? 'text-[#2563EB] dark:text-blue-400' : 'text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-300'
-                  }`}
-                />
-                <span>{item.label}</span>
-                {item.id === 'subjects' && (
-                  <span className="font-mono-num ml-auto rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                    {data.subjects.length}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
-
-        {/* Quick GPA Card + Add Assignment */}
-        <div className="space-y-3 border-t border-slate-100 p-4 dark:border-slate-800">
-          <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-3.5 dark:border-slate-800 dark:bg-slate-800/50">
-            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-              <span>Current GPA</span>
-              <span className="font-medium text-[#2563EB] dark:text-blue-400">
-                Goal {data.settings.targetGpa.toFixed(2)}
-              </span>
-            </div>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="font-mono-num text-xl font-bold text-slate-900 dark:text-white">
-                {overall.unweightedGpa.toFixed(2)}
-              </span>
-              <span className="font-mono-num text-xs text-slate-500 dark:text-slate-400">
-                / {overall.weightedGpa.toFixed(2)} W
-              </span>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => openQuickAddAssignment()}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#2563EB] px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-blue-700 active:scale-[0.99]"
-          >
-            <Plus className="h-4 w-4" />
-            Add Assignment
-          </button>
-        </div>
+    <div className="min-h-dvh bg-brand-bg text-[#171f36] dark:bg-[#0b1120] dark:text-slate-100">
+      <aside className={`fixed inset-y-0 left-0 z-30 hidden border-r border-[#e5e8f1] dark:border-slate-800 lg:block ${compact ? 'w-[76px]' : 'w-[232px] xl:w-[244px]'}`}>
+        <Navigation compact={compact} onAssistant={toggleChat} />
       </aside>
-
-      {/* Main Content Wrapper */}
-      <div className="flex min-h-screen flex-col lg:pl-64">
-        {/* Top Navigation Bar */}
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-slate-200/80 bg-white/90 px-4 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/90 sm:px-6">
-          <div className="flex items-center gap-3">
-            {/* Mobile Hamburger */}
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              className="rounded-xl p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 lg:hidden"
-              aria-label="Open navigation menu"
-            >
-              <Menu className="h-5 w-5" />
+      <div className={compact ? 'lg:pl-[76px]' : 'lg:pl-[232px] xl:pl-[244px]'}>
+        <header className="sticky top-0 z-20 border-b border-[#e5e8f1] bg-white dark:border-slate-800 dark:bg-slate-900">
+          <div className="mx-auto flex h-16 max-w-[1512px] items-center gap-1 px-3 sm:gap-3 sm:px-6 lg:h-[72px] xl:px-8 2xl:px-10">
+            <button type="button" aria-label="Open navigation" className="icon-button -ml-1 lg:hidden" onClick={() => setDrawer(true)}><Menu size={22}/></button>
+            <div className="sm:hidden"><Brand /></div>
+            <button type="button" aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'} className="icon-button -ml-2 hidden lg:inline-flex" onClick={() => setCompact(!compact)}><PanelLeft size={19}/></button>
+            <button type="button" aria-label="Open search" aria-keyshortcuts="Meta+k Control+k" onClick={() => setSearch(true)}
+              className="icon-button ml-auto sm:ml-0 sm:mr-auto sm:w-full sm:max-w-[372px] sm:shrink sm:justify-start sm:gap-2.5 sm:rounded-[10px] sm:border sm:border-slate-200/70 sm:bg-[#f7f8fb] sm:px-3 sm:text-[13px] sm:text-slate-500 dark:sm:border-slate-700 dark:sm:bg-slate-800">
+              <Search size={18} />
+              <span className="hidden truncate sm:block">Search subjects, assignments...</span>
+              <kbd className="ml-auto hidden shrink-0 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 font-sans text-[11px] text-slate-500 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-200 md:block">{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd>
             </button>
-
-            {/* Mobile Logo */}
-            <div
-              onClick={() => setActivePage('dashboard')}
-              className="flex cursor-pointer items-center gap-2 lg:hidden"
-            >
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#2563EB] text-white">
-                <Compass className="h-4 w-4" />
-              </div>
-              <span className="text-sm font-bold text-slate-900 dark:text-white">
-                GradePilot
-              </span>
-            </div>
-
-            {/* Search Input */}
-            <div className="relative hidden sm:block sm:w-72 md:w-80">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={searchQuery}
-                onFocus={() => setSearchFocused(true)}
-                onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search subjects, assignments..."
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/80 py-2 pl-9 pr-3 text-sm text-slate-900 outline-none transition focus:border-[#2563EB] focus:bg-white focus:ring-2 focus:ring-blue-500/10 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-              />
-              {searchFocused && searchQuery.trim() && (
-                <div className="absolute left-0 right-0 top-full mt-2 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
-                  {searchResults.subjects.length === 0 &&
-                  searchResults.assignments.length === 0 ? (
-                    <div className="p-4 text-center text-xs text-slate-500">
-                      No matching subjects or assignments.
-                    </div>
-                  ) : (
-                    <div className="max-h-80 overflow-y-auto p-2">
-                      {searchResults.subjects.length > 0 && (
-                        <div className="mb-1">
-                          <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                            Subjects
-                          </p>
-                          {searchResults.subjects.map((sa) => (
-                            <button
-                              key={sa.subject.id}
-                              type="button"
-                              onMouseDown={() => {
-                                openSubjectDetail(sa.subject.id);
-                                setSearchQuery('');
-                              }}
-                              className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800"
-                            >
-                              <div className="flex items-center gap-2.5">
-                                <span
-                                  className="h-2.5 w-2.5 rounded-full"
-                                  style={{ backgroundColor: sa.subject.color }}
-                                />
-                                <span className="font-medium text-slate-900 dark:text-white">
-                                  {sa.subject.name}
-                                </span>
-                              </div>
-                              <span
-                                className={`font-mono-num rounded-md border px-1.5 py-0.5 text-xs ${getGradeBgBadgeClass(
-                                  sa.currentPercentage
-                                )}`}
-                              >
-                                {sa.currentPercentage !== null
-                                  ? `${sa.currentPercentage.toFixed(1)}%`
-                                  : '—'}
-                              </span>
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                      {searchResults.assignments.length > 0 && (
-                        <div>
-                          <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                            Assignments
-                          </p>
-                          {searchResults.assignments.map(({ assignment, subject }) => (
-                            <button
-                              key={assignment.id}
-                              type="button"
-                              onMouseDown={() => {
-                                if (subject) openSubjectDetail(subject.id);
-                                setSearchQuery('');
-                              }}
-                              className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800"
-                            >
-                              <div className="min-w-0 pr-2">
-                                <p className="truncate font-medium text-slate-800 dark:text-slate-100">
-                                  {assignment.title}
-                                </p>
-                                <p className="text-xs text-slate-400">
-                                  {subject?.name} • {CATEGORY_LABELS[assignment.category]}
-                                </p>
-                              </div>
-                              <span className="font-mono-num shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
-                                {assignment.status === 'completed' && assignment.score !== null
-                                  ? `${assignment.score}/${assignment.maxScore}`
-                                  : assignment.status}
-                              </span>
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Right Controls */}
-          <div className="flex items-center gap-2 sm:gap-3">
-            {/* Academic Period Pill */}
-            <div className="hidden items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 md:flex">
-              <Calendar className="h-3.5 w-3.5 text-[#2563EB]" />
-              <span>{data.settings.academicPeriod}</span>
-            </div>
-
-            {/* Mobile Quick Add */}
-            <button
-              type="button"
-              onClick={() => openQuickAddAssignment()}
-              className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#2563EB] text-white shadow-sm lg:hidden"
-              aria-label="Add Assignment"
-            >
-              <Plus className="h-4 w-4" />
-            </button>
-
-            {/* Theme Toggle */}
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="rounded-xl border border-slate-200 bg-white p-2 text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
-              aria-label="Toggle light/dark theme"
-            >
-              {data.settings.theme === 'dark' ? (
-                <Sun className="h-4 w-4 text-amber-400" />
-              ) : (
-                <Moon className="h-4 w-4" />
-              )}
-            </button>
-
-            {/* Notifications */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setNotifOpen((v) => !v)}
-                className="relative rounded-xl border border-slate-200 bg-white p-2 text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
-                aria-label="Notifications"
-              >
-                <Bell className="h-4 w-4" />
-                {notifications.length > 0 && (
-                  <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#DC2626]" />
-                )}
-              </button>
-
-              <AnimatePresence>
-                {notifOpen && (
-                  <>
-                    <div
-                      className="fixed inset-0 z-10"
-                      onClick={() => setNotifOpen(false)}
-                    />
-                    <motion.div
-                      initial={{ opacity: 0, y: 8, scale: 0.97 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: 8, scale: 0.97 }}
-                      className="absolute right-0 top-full z-20 mt-2 w-80 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900"
-                    >
-                      <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800">
-                        <span className="text-sm font-semibold text-slate-900 dark:text-white">
-                          Academic Alerts
-                        </span>
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                          {notifications.length}
-                        </span>
-                      </div>
-                      <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800">
-                        {notifications.length === 0 ? (
-                          <div className="p-5 text-center text-xs text-slate-500">
-                            All caught up! No urgent grade alerts right now.
-                          </div>
-                        ) : (
-                          notifications.map((n) => (
-                            <button
-                              key={n.id}
-                              type="button"
-                              onClick={() => {
-                                setNotifOpen(false);
-                                if (n.subjectId) openSubjectDetail(n.subjectId);
-                              }}
-                              className="flex w-full items-start gap-3 px-4 py-3 text-left transition hover:bg-slate-50 dark:hover:bg-slate-800/70"
-                            >
-                              <span
-                                className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
-                                  n.tone === 'danger'
-                                    ? 'bg-[#DC2626]'
-                                    : n.tone === 'warning'
-                                      ? 'bg-[#F59E0B]'
-                                      : 'bg-[#2563EB]'
-                                }`}
-                              />
-                              <div className="min-w-0">
-                                <p className="text-xs font-semibold text-slate-900 dark:text-white">
-                                  {n.title}
-                                </p>
-                                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                                  {n.detail}
-                                </p>
-                              </div>
-                            </button>
-                          ))
-                        )}
-                      </div>
-                    </motion.div>
-                  </>
-                )}
-              </AnimatePresence>
-            </div>
-
-            {/* User Profile Pill */}
-            <button
-              type="button"
-              onClick={() => setActivePage('settings')}
-              className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white py-1.5 pl-1.5 pr-3 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700"
-            >
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600 text-xs font-semibold text-white">
-                {initials || 'GP'}
-              </div>
-              <div className="hidden text-left sm:block">
-                <p className="text-xs font-semibold leading-none text-slate-900 dark:text-white">
-                  {data.settings.studentName}
-                </p>
-                <p className="mt-0.5 text-[10px] leading-none text-slate-500 dark:text-slate-400">
-                  {data.settings.gradeLevel}
-                </p>
-              </div>
-            </button>
+            <HeaderControls />
           </div>
         </header>
-
-        {/* Page Main Container */}
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-6 lg:pb-8">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activePage}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.18 }}
-            >
-              {children}
-            </motion.div>
-          </AnimatePresence>
+        <main key={activePage + (selectedSubjectId ?? '')} className="mx-auto max-w-[1512px] px-4 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-7 lg:pb-10 xl:px-8 xl:pt-8 2xl:px-10">
+          {children}
+          <footer className="mt-10 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-4 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400">
+            <span>GradePilot · Academic data stored locally in your browser</span>
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                onClick={() => setActivePage('privacy')}
+                className="font-medium hover:text-brand-blue hover:underline dark:hover:text-indigo-300"
+              >
+                Privacy Policy
+              </button>
+              <button
+                type="button"
+                onClick={() => setActivePage('terms')}
+                className="font-medium hover:text-brand-blue hover:underline dark:hover:text-indigo-300"
+              >
+                Terms of Use
+              </button>
+            </div>
+          </footer>
         </main>
       </div>
 
-      {/* Mobile Slide-Over Drawer */}
-      <AnimatePresence>
-        {mobileMenuOpen && (
-          <div className="fixed inset-0 z-50 lg:hidden">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setMobileMenuOpen(false)}
-              className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm"
-            />
-            <motion.aside
-              initial={{ x: '-100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '-100%' }}
-              transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-              className="fixed inset-y-0 left-0 flex w-72 flex-col bg-white shadow-2xl dark:bg-slate-900"
-            >
-              <div className="flex h-16 items-center justify-between border-b border-slate-100 px-5 dark:border-slate-800">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#2563EB] text-white">
-                    <Compass className="h-4 w-4" />
-                  </div>
-                  <span className="text-base font-bold text-slate-900 dark:text-white">
-                    GradePilot
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-              <nav className="flex-1 space-y-1 p-3">
-                {NAV_ITEMS.map((item) => {
-                  const Icon = item.icon;
-                  const active = activePage === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        setActivePage(item.id);
-                        setMobileMenuOpen(false);
-                      }}
-                      className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium ${
-                        active
-                          ? 'bg-blue-50 text-[#2563EB] dark:bg-blue-950/60 dark:text-blue-400'
-                          : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
-                      }`}
-                    >
-                      <Icon className="h-4 w-4" />
-                      <span>{item.label}</span>
-                    </button>
-                  );
-                })}
-              </nav>
-            </motion.aside>
-          </div>
-        )}
-      </AnimatePresence>
-
-      {/* Mobile Bottom Navigation */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-slate-200 bg-white/95 px-1 py-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 lg:hidden">
-        {NAV_ITEMS.filter((item) => ['dashboard', 'subjects', 'calendar', 'assistant', 'achievements'].includes(item.id)).map((item) => {
-          const Icon = item.icon;
-          const active = activePage === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setActivePage(item.id)}
-              className={`flex flex-col items-center gap-0.5 rounded-xl px-2.5 py-1 text-[10px] font-medium ${
-                active
-                  ? 'text-[#2563EB] dark:text-blue-400'
-                  : 'text-slate-500 dark:text-slate-400'
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-              <span>{item.shortLabel}</span>
+      {search && <SearchDialog onClose={() => setSearch(false)} />}
+      {drawer && (
+        <Dialog label="Navigation" onClose={() => setDrawer(false)} className="m-0 h-dvh max-h-dvh w-[min(86vw,300px)]">
+          <Navigation closeDrawer={() => setDrawer(false)} onAssistant={() => setActivePage('assistant')} />
+        </Dialog>
+      )}
+      <nav aria-label="Quick navigation" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 items-center border-t border-slate-200 bg-white px-1 pt-2 pb-[calc(.5rem+env(safe-area-inset-bottom))] dark:border-slate-800 dark:bg-slate-900 lg:hidden">
+        {shortcuts.map(({ id, icon: Icon, label }, i) => (
+          <React.Fragment key={id}>
+            {i === 2 && <button type="button" className="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-brand-blue text-white shadow-md shadow-indigo-500/20"
+              aria-label={data.subjects.length ? 'Add assignment' : 'Go to My Subjects'} onClick={add}><Plus size={22} /></button>}
+            <button type="button" onClick={() => setActivePage(id)} aria-current={activePage === id ? 'page' : undefined}
+              className={`flex min-h-11 flex-col items-center justify-center gap-1 text-[11px] font-medium ${activePage === id ? 'text-brand-blue dark:text-indigo-300' : 'text-slate-500 dark:text-slate-400'}`}>
+              <Icon size={20} />{label}
             </button>
-          );
-        })}
+          </React.Fragment>
+        ))}
       </nav>
+      <FloatingAssistant open={chat} onClose={() => setChat(false)} />
     </div>
   );
 };
-

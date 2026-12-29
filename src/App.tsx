@@ -1,8 +1,8 @@
 import React from 'react';
 import { GradeProvider, useGradePilot } from './context/GradeContext';
 import { AppShell } from './components/layout/AppShell';
-import { FloatingAssistant } from './components/layout/FloatingAssistant';
 import { AssignmentModal } from './components/modals/AssignmentModal';
+import { OnboardingModal } from './components/modals/OnboardingModal';
 import { ToastContainer } from './components/ui/Primitives';
 import { DashboardPage } from './pages/DashboardPage';
 import { SubjectsPage } from './pages/SubjectsPage';
@@ -17,6 +17,8 @@ import { PlannerPage } from './pages/PlannerPage';
 import { SemestersPage } from './pages/SemestersPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { DataEntryPage } from './pages/DataEntryPage';
+import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
+import { TermsOfUsePage } from './pages/TermsOfUsePage';
 
 const GradePilotRouter: React.FC = () => {
   const {
@@ -24,10 +26,12 @@ const GradePilotRouter: React.FC = () => {
     activePage,
     toasts,
     dismissToast,
-    quickAddOpen,
-    quickAddSubjectId,
-    closeQuickAddAssignment,
+    assignmentEditor,
+    closeAssignment,
+    updateAssignment,
     addAssignment,
+    showOnboarding,
+    completeOnboarding,
   } = useGradePilot();
 
   const renderPage = () => {
@@ -54,6 +58,10 @@ const GradePilotRouter: React.FC = () => {
         return <AiAssistantPage />;
       case 'settings':
         return <SettingsPage />;
+      case 'privacy':
+        return <PrivacyPolicyPage />;
+      case 'terms':
+        return <TermsOfUsePage />;
       default:
         return <DashboardPage />;
     }
@@ -62,14 +70,18 @@ const GradePilotRouter: React.FC = () => {
   return (
     <>
       <AppShell>{renderPage()}</AppShell>
-      <FloatingAssistant />
-      <AssignmentModal
-        open={quickAddOpen}
-        onClose={closeQuickAddAssignment}
-        subjects={data.subjects}
-        defaultSubjectId={quickAddSubjectId}
-        onSave={(payload) => addAssignment(payload)}
-      />
+      <OnboardingModal open={showOnboarding} onComplete={completeOnboarding} />
+      {assignmentEditor && (
+        <AssignmentModal
+          {...assignmentEditor}
+          onClose={closeAssignment}
+          subjects={data.subjects}
+          onSave={(payload) => {
+            if (assignmentEditor.assignment) updateAssignment(assignmentEditor.assignment.id, payload);
+            else addAssignment(payload);
+          }}
+        />
+      )}
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </>
   );
