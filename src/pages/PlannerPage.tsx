@@ -3,17 +3,16 @@ import { CalendarCheck, Clock3, CircleAlert, CheckCircle2 } from 'lucide-react';
 import { useGradePilot } from '../context/GradeContext';
 import { CATEGORY_LABELS } from '../engine/gradeEngine';
 import { Card, EmptyState, ProgressBar } from '../components/ui/Primitives';
-
-const dateKey = (date: Date) => date.toISOString().slice(0, 10);
+import { dateFromKey, dateKey } from '../utils/dates';
 
 export const PlannerPage: React.FC = () => {
   const { data, overall, openSubjectDetail, setActivePage } = useGradePilot();
   const [minutes, setMinutes] = useState(90);
   const plan = useMemo(() => {
     const subjects = new Map(data.subjects.map((subject) => [subject.id, subject]));
-    const today = dateKey(new Date());
+    const today = dateKey();
     const pending = data.assignments.filter((item) => item.status !== 'completed').sort((a, b) => {
-      const priority = (item: typeof a) => (item.status === 'missing' ? -10000 : 0) + (item.date < today ? -1000 : 0) + new Date(item.date).getTime() / 1e12;
+      const priority = (item: typeof a) => (item.status === 'missing' ? -10000 : 0) + (item.date < today ? -1000 : 0) + dateFromKey(item.date).getTime() / 1e12;
       return priority(a) - priority(b);
     }).slice(0, 3);
     return pending.map((item, index) => ({ item, subject: subjects.get(item.subjectId), duration: Math.max(20, Math.round(minutes * (index === 0 ? .45 : index === 1 ? .33 : .22) / 5) * 5) }));

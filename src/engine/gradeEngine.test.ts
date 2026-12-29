@@ -308,5 +308,27 @@ describe('gradeEngine', () => {
     expect(overall.weeklyGpaHistory.length).toBeGreaterThan(0);
     expect(overall.monthlyGpaHistory.length).toBeGreaterThan(0);
   });
+
+  it('falls back to base letter when switching to a coarser grading scale', () => {
+    const standardScale = DEFAULT_SCALES.find((s) => s.id === 'us-standard-4')!;
+    const result = calculateSmartGpa(
+      [
+        {
+          id: 'c-minus',
+          name: 'Physics',
+          credits: 3,
+          weighting: 'regular',
+          inputMode: 'letter',
+          percentageValue: 91,
+          letterValue: 'A-',
+          gpaValue: 3.7,
+        },
+      ],
+      standardScale,
+      baseSettings
+    );
+    expect(result.unweightedGpa).toBe(4.0);
+    expect(result.courseBreakdown[0].letter).toBe('A');
+  });
 });
 

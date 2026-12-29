@@ -80,7 +80,7 @@ describe('aiAssistant', () => {
     const strongest = await assistant.ask('What is my strongest subject?', ctx);
     expect(strongest.content).toMatch(/strongest subject/i);
 
-    const category = await assistant.ask('Which assignment category has the highest weight?', ctx);
+    const category = await assistant.ask('Which assignment category affects my GPA the most?', ctx);
     expect(category.content).toMatch(/largest combined grading share/i);
   });
 

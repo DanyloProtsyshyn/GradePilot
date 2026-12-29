@@ -136,6 +136,11 @@ describe('GradeContext', () => {
     const missingFields = result.current.importDataJson(JSON.stringify({ hello: 'world' }));
     expect(missingFields.ok).toBe(false);
 
+    const malformedEntries = result.current.importDataJson(
+      JSON.stringify({ subjects: [null], assignments: [], settings: 'oops' })
+    );
+    expect(malformedEntries.ok).toBe(false);
+
     act(() => {
       result.current.clearAllData();
     });

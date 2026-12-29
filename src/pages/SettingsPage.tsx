@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Bell,
   Database,
@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useGradePilot } from '../context/GradeContext';
 import { DEFAULT_SCALES } from '../engine/gradeEngine';
+import { dateKey } from '../utils/dates';
 import { Card, ConfirmDialog } from '../components/ui/Primitives';
 
 export const SettingsPage: React.FC = () => {
@@ -28,16 +29,38 @@ export const SettingsPage: React.FC = () => {
 
   const { settings } = data;
   const [form, setForm] = useState(settings);
+  const [honorsBonusDraft, setHonorsBonusDraft] = useState(String(settings.honorsBonus));
+  const [apBonusDraft, setApBonusDraft] = useState(String(settings.apBonus));
+  const [targetGpaDraft, setTargetGpaDraft] = useState(String(settings.targetGpa));
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [importError, setImportError] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Keep form synchronized when settings change externally (import, reset, custom scale, toggles).
+  useEffect(() => {
+    setForm(settings);
+    setHonorsBonusDraft(String(settings.honorsBonus));
+    setApBonusDraft(String(settings.apBonus));
+    setTargetGpaDraft(String(settings.targetGpa));
+  }, [settings]);
+
   const allScales = [...DEFAULT_SCALES, ...settings.customScales];
+
+  const parseBounded = (raw: string, fallback: number, min: number, max: number) => {
+    const parsed = parseFloat(raw);
+    if (Number.isNaN(parsed)) return fallback;
+    return Math.min(max, Math.max(min, parsed));
+  };
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
-    updateSettings(form);
+    updateSettings({
+      ...form,
+      honorsBonus: parseBounded(honorsBonusDraft, settings.honorsBonus, 0, 2),
+      apBonus: parseBounded(apBonusDraft, settings.apBonus, 0, 2),
+      targetGpa: parseBounded(targetGpaDraft, settings.targetGpa, 0, 5),
+    });
     pushToast({ type: 'success', title: 'Settings saved successfully' });
   };
 
@@ -47,9 +70,9 @@ export const SettingsPage: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `gradepilot-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `gradepilot-backup-${dateKey()}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     pushToast({ type: 'success', title: 'Exported GradePilot data JSON' });
   };
 
@@ -199,10 +222,13 @@ export const SettingsPage: React.FC = () => {
                 step="0.1"
                 min="0"
                 max="2"
-                value={form.honorsBonus}
-                onChange={(e) =>
-                  setForm({ ...form, honorsBonus: parseFloat(e.target.value) || 0 })
-                }
+                value={honorsBonusDraft}
+                onChange={(e) => setHonorsBonusDraft(e.target.value)}
+                onBlur={() => {
+                  const val = parseBounded(honorsBonusDraft, settings.honorsBonus, 0, 2);
+                  setHonorsBonusDraft(String(val));
+                  setForm((prev) => ({ ...prev, honorsBonus: val }));
+                }}
                 className="font-mono-num w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-[#2563EB] dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
             </div>
@@ -216,8 +242,13 @@ export const SettingsPage: React.FC = () => {
                 step="0.1"
                 min="0"
                 max="2"
-                value={form.apBonus}
-                onChange={(e) => setForm({ ...form, apBonus: parseFloat(e.target.value) || 0 })}
+                value={apBonusDraft}
+                onChange={(e) => setApBonusDraft(e.target.value)}
+                onBlur={() => {
+                  const val = parseBounded(apBonusDraft, settings.apBonus, 0, 2);
+                  setApBonusDraft(String(val));
+                  setForm((prev) => ({ ...prev, apBonus: val }));
+                }}
                 className="font-mono-num w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-[#2563EB] dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
             </div>
@@ -231,10 +262,13 @@ export const SettingsPage: React.FC = () => {
                 step="0.05"
                 min="0"
                 max="5"
-                value={form.targetGpa}
-                onChange={(e) =>
-                  setForm({ ...form, targetGpa: parseFloat(e.target.value) || 0 })
-                }
+                value={targetGpaDraft}
+                onChange={(e) => setTargetGpaDraft(e.target.value)}
+                onBlur={() => {
+                  const val = parseBounded(targetGpaDraft, settings.targetGpa, 0, 5);
+                  setTargetGpaDraft(String(val));
+                  setForm((prev) => ({ ...prev, targetGpa: val }));
+                }}
                 className="font-mono-num w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-[#2563EB] dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
             </div>
@@ -264,7 +298,7 @@ export const SettingsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  setForm({ ...form, theme: 'light' });
+                  setForm((prev) => ({ ...prev, theme: 'light' }));
                   updateSettings({ theme: 'light' });
                 }}
                 className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium transition ${
@@ -279,7 +313,7 @@ export const SettingsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  setForm({ ...form, theme: 'dark' });
+                  setForm((prev) => ({ ...prev, theme: 'dark' }));
                   updateSettings({ theme: 'dark' });
                 }}
                 className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium transition ${
@@ -310,8 +344,8 @@ export const SettingsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  const next = !form.notificationsEnabled;
-                  setForm({ ...form, notificationsEnabled: next });
+                  const next = !settings.notificationsEnabled;
+                  setForm((prev) => ({ ...prev, notificationsEnabled: next }));
                   updateSettings({ notificationsEnabled: next });
                 }}
                 className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${

@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AcademicSettings,
   Assignment,
@@ -97,24 +97,56 @@ interface GradeContextValue {
 
 const GradeContext = createContext<GradeContextValue | null>(null);
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isValidSubject(value: unknown): value is Subject {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.name === 'string' &&
+    typeof value.color === 'string' &&
+    typeof value.credits === 'number' &&
+    Number.isFinite(value.credits) &&
+    Array.isArray(value.categoryWeights)
+  );
+}
+
+function isValidAssignment(value: unknown): value is Assignment {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.subjectId === 'string' &&
+    typeof value.title === 'string' &&
+    typeof value.date === 'string' &&
+    typeof value.maxScore === 'number' &&
+    Number.isFinite(value.maxScore)
+  );
+}
+
+function isValidStoredPayload(parsed: unknown): parsed is Partial<GradePilotData> {
+  if (!isRecord(parsed)) return false;
+  if (!isRecord(parsed.settings)) return false;
+  if (!Array.isArray(parsed.subjects) || !parsed.subjects.every(isValidSubject)) return false;
+  if (!Array.isArray(parsed.assignments) || !parsed.assignments.every(isValidAssignment)) return false;
+  if (parsed.gpaCourses !== undefined && !Array.isArray(parsed.gpaCourses)) return false;
+  if (parsed.semesterArchives !== undefined && !Array.isArray(parsed.semesterArchives)) return false;
+  return true;
+}
+
 function loadInitialData(): GradePilotData {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return createSampleData();
-    const parsed = JSON.parse(raw) as Partial<GradePilotData>;
-    if (
-      parsed &&
-      typeof parsed === 'object' &&
-      Array.isArray(parsed.subjects) &&
-      Array.isArray(parsed.assignments) &&
-      parsed.settings
-    ) {
+    const parsed = JSON.parse(raw);
+    if (isValidStoredPayload(parsed) && parsed.settings) {
       const sample = createSampleData();
       return {
-        version: parsed.version ?? 1,
+        version: typeof parsed.version === 'number' ? parsed.version : 1,
         settings: { ...sample.settings, ...parsed.settings },
-        subjects: parsed.subjects,
-        assignments: parsed.assignments,
+        subjects: parsed.subjects ?? [],
+        assignments: parsed.assignments ?? [],
         gpaCourses: Array.isArray(parsed.gpaCourses) ? parsed.gpaCourses : sample.gpaCourses,
         semesterArchives: Array.isArray(parsed.semesterArchives) ? parsed.semesterArchives : [],
       };
@@ -142,15 +174,56 @@ export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [assignmentEditor, setAssignmentEditor] = useState<AssignmentEditor | null>(null);
+  const toastTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const storageWarnedRef = useRef(false);
 
-  // Persist to LocalStorage whenever data changes
+  const dismissToast = useCallback((id: string) => {
+    const timer = toastTimersRef.current.get(id);
+    if (timer) {
+      clearTimeout(timer);
+      toastTimersRef.current.delete(id);
+    }
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const pushToast = useCallback(
+    (toast: Omit<ToastMessage, 'id'>) => {
+      const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      setToasts((prev) => [...prev, { ...toast, id }]);
+      const timer = setTimeout(() => {
+        toastTimersRef.current.delete(id);
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, 3600);
+      toastTimersRef.current.set(id, timer);
+    },
+    []
+  );
+
+  // Clear all active toast timers on unmount
+  useEffect(() => {
+    const timers = toastTimersRef.current;
+    return () => {
+      timers.forEach((timer) => clearTimeout(timer));
+      timers.clear();
+    };
+  }, []);
+
+  // Persist to LocalStorage whenever data changes, warning once on quota/access errors
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      storageWarnedRef.current = false;
     } catch {
-      // Ignore storage quota errors silently
+      if (!storageWarnedRef.current) {
+        storageWarnedRef.current = true;
+        pushToast({
+          type: 'error',
+          title: 'Changes could not be saved locally',
+          description: 'Browser storage may be full or disabled. Export a JSON backup from Settings.',
+        });
+      }
     }
-  }, [data]);
+  }, [data, pushToast]);
 
   // Apply light/dark theme class to document root
   useEffect(() => {
@@ -161,21 +234,6 @@ export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       root.classList.remove('dark');
     }
   }, [data.settings.theme]);
-
-  const dismissToast = useCallback((id: string) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  }, []);
-
-  const pushToast = useCallback(
-    (toast: Omit<ToastMessage, 'id'>) => {
-      const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      setToasts((prev) => [...prev, { ...toast, id }]);
-      setTimeout(() => {
-        dismissToast(id);
-      }, 3600);
-    },
-    [dismissToast]
-  );
 
   const overall = useMemo(
     () => calculateOverallStats(data.subjects, data.assignments, data.settings),
@@ -385,25 +443,20 @@ export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const importDataJson = useCallback(
     (raw: string): { ok: boolean; error?: string } => {
       try {
-        const parsed = JSON.parse(raw) as Partial<GradePilotData>;
-        if (
-          !parsed ||
-          typeof parsed !== 'object' ||
-          !Array.isArray(parsed.subjects) ||
-          !Array.isArray(parsed.assignments) ||
-          !parsed.settings
-        ) {
+        const parsed = JSON.parse(raw);
+        if (!isValidStoredPayload(parsed) || !parsed.settings) {
           return {
             ok: false,
-            error: 'Invalid GradePilot export file. Missing subjects, assignments, or settings.',
+            error:
+              'Invalid GradePilot export file. Expected valid subjects, assignments, and settings objects.',
           };
         }
         const sample = createSampleData();
         setData({
-          version: parsed.version ?? 1,
+          version: typeof parsed.version === 'number' ? parsed.version : 1,
           settings: { ...sample.settings, ...parsed.settings },
-          subjects: parsed.subjects,
-          assignments: parsed.assignments,
+          subjects: parsed.subjects ?? [],
+          assignments: parsed.assignments ?? [],
           gpaCourses: Array.isArray(parsed.gpaCourses) ? parsed.gpaCourses : [],
           semesterArchives: Array.isArray(parsed.semesterArchives) ? parsed.semesterArchives : [],
         });

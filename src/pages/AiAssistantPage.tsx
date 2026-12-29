@@ -26,8 +26,8 @@ export const AiAssistantPage: React.FC = () => {
     [data.settings.aiEndpointUrl]
   );
 
-  const [messages, setMessages] = useState<AssistantMessage[]>([
-    {
+  const welcomeMessage = useMemo<AssistantMessage>(
+    () => ({
       id: 'welcome',
       role: 'assistant',
       content: `Hello **${data.settings.studentName}**! I am your GradePilot Academic Analyst.\n\nI inspect your real stored subjects, category weights, and assignment history to explain grade changes, pinpoint bottlenecks, and calculate target scores.`,
@@ -42,8 +42,15 @@ export const AiAssistantPage: React.FC = () => {
           tone: 'neutral',
         },
       ],
-    },
-  ]);
+    }),
+    [data.settings.studentName, provider.mode, overall.unweightedGpa, overall.weightedGpa, overall.overallAveragePercentage]
+  );
+
+  const [conversation, setConversation] = useState<AssistantMessage[]>([]);
+  const messages = useMemo(
+    () => (conversation.length > 0 ? conversation : [welcomeMessage]),
+    [conversation, welcomeMessage]
+  );
 
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -61,7 +68,8 @@ export const AiAssistantPage: React.FC = () => {
       mode: provider.mode,
     };
 
-    setMessages((prev) => [...prev, userMsg]);
+    const nextHistory = conversation.length > 0 ? [...conversation, userMsg] : [welcomeMessage, userMsg];
+    setConversation(nextHistory);
     if (!promptText) setInput('');
     setLoading(true);
 
@@ -74,9 +82,9 @@ export const AiAssistantPage: React.FC = () => {
           settings: data.settings,
           overall,
         },
-        messages
+        nextHistory
       );
-      setMessages((prev) => [...prev, reply]);
+      setConversation((prev) => [...prev, reply]);
       setTimeout(() => endRef.current?.scrollIntoView({ behavior: 'smooth' }), 60);
     } finally {
       setLoading(false);
@@ -84,15 +92,7 @@ export const AiAssistantPage: React.FC = () => {
   };
 
   const handleClear = () => {
-    setMessages([
-      {
-        id: `reset-${Date.now()}`,
-        role: 'assistant',
-        content: 'Conversation cleared. Ask any question about your subjects, assignments, or GPA!',
-        timestamp: new Date().toISOString(),
-        mode: provider.mode,
-      },
-    ]);
+    setConversation([]);
   };
 
   return (

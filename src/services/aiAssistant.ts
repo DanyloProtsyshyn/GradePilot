@@ -10,6 +10,7 @@ import {
   CATEGORY_LABELS,
   getActiveScale,
 } from '../engine/gradeEngine';
+import { dateKey } from '../utils/dates';
 
 export interface AssistantMessage {
   id: string;
@@ -126,7 +127,7 @@ export class LocalRuleBasedAssistant implements IAIAssistantProvider {
       q.includes('deadline')
     ) {
       const subjectMap = new Map(ctx.subjects.map((subject) => [subject.id, subject]));
-      const today = new Date().toISOString().slice(0, 10);
+      const today = dateKey();
       const pending = ctx.assignments
         .filter((assignment) => assignment.status !== 'completed')
         .sort((a, b) => {
@@ -312,7 +313,27 @@ export class LocalRuleBasedAssistant implements IAIAssistantProvider {
       );
     }
 
-    // 3. "How much did my last test / assignment affect my grade?"
+    // 3. "Which assignment category affects my GPA the most?"
+    // Checked before generic "affect" so category questions route here accurately.
+    if (q.includes('category') || q.includes('weight')) {
+      if (overall.categoryPerformance.length === 0) {
+        return createResponse('No graded category data is available yet.');
+      }
+      const topCat = overall.categoryPerformance[0];
+      const weakestCat = [...overall.categoryPerformance].sort(
+        (a, b) => a.averagePercent - b.averagePercent
+      )[0];
+
+      return createResponse(
+        `Across all your subjects, **${topCat.label}** carries the largest combined grading share at **${topCat.totalWeightShare}%** (averaging **${topCat.averagePercent}%** across ${topCat.assignmentsCount} items).\n\nMeanwhile, your lowest-scoring category overall is **${weakestCat.label}** at **${weakestCat.averagePercent}%**. Improving high-weight categories like ${topCat.label} moves your GPA fastest.`,
+        [
+          { label: 'Highest Impact Category', value: `${topCat.label} (${topCat.totalWeightShare}%)`, tone: 'neutral' },
+          { label: 'Lowest Category Avg', value: `${weakestCat.label} (${weakestCat.averagePercent}%)`, tone: weakestCat.averagePercent < 85 ? 'warning' : 'positive' },
+        ]
+      );
+    }
+
+    // 4. "How much did my last test / assignment affect my grade?"
     if (q.includes('last test') || q.includes('last assignment') || q.includes('affect')) {
       const pool = mentioned ? [mentioned] : overall.subjectAnalytics;
       const allHistory = pool.flatMap((sa) =>
@@ -382,25 +403,6 @@ export class LocalRuleBasedAssistant implements IAIAssistantProvider {
           { label: 'Current Grade', value: `${topPriority.currentPercentage?.toFixed(1)}%`, tone: 'danger' },
         ],
         topPriority.subject.id
-      );
-    }
-
-    // 5. "Which assignment category affects my GPA the most?"
-    if (q.includes('category') || q.includes('weight')) {
-      if (overall.categoryPerformance.length === 0) {
-        return createResponse('No graded category data is available yet.');
-      }
-      const topCat = overall.categoryPerformance[0];
-      const weakestCat = [...overall.categoryPerformance].sort(
-        (a, b) => a.averagePercent - b.averagePercent
-      )[0];
-
-      return createResponse(
-        `Across all your subjects, **${topCat.label}** carries the largest combined grading share at **${topCat.totalWeightShare}%** (averaging **${topCat.averagePercent}%** across ${topCat.assignmentsCount} items).\n\nMeanwhile, your lowest-scoring category overall is **${weakestCat.label}** at **${weakestCat.averagePercent}%**. Improving high-weight categories like ${topCat.label} moves your GPA fastest.`,
-        [
-          { label: 'Highest Impact Category', value: `${topCat.label} (${topCat.totalWeightShare}%)`, tone: 'neutral' },
-          { label: 'Lowest Category Avg', value: `${weakestCat.label} (${weakestCat.averagePercent}%)`, tone: weakestCat.averagePercent < 85 ? 'warning' : 'positive' },
-        ]
       );
     }
 

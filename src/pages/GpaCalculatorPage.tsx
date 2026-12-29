@@ -38,6 +38,7 @@ export const GpaCalculatorPage: React.FC = () => {
 
   const [scaleModalOpen, setScaleModalOpen] = useState(false);
   const [customScaleName, setCustomScaleName] = useState('My Custom Scale');
+  const [scaleError, setScaleError] = useState('');
   const [customTiers, setCustomTiers] = useState<GradingScaleTier[]>([
     { letter: 'A', minPercent: 92, gpaPoints: 4.0 },
     { letter: 'A-', minPercent: 90, gpaPoints: 3.7 },
@@ -47,6 +48,7 @@ export const GpaCalculatorPage: React.FC = () => {
     { letter: 'D', minPercent: 65, gpaPoints: 1.0 },
     { letter: 'F', minPercent: 0, gpaPoints: 0.0 },
   ]);
+  const [creditDrafts, setCreditDrafts] = useState<Record<string, string>>({});
 
   const result = useMemo(
     () => calculateSmartGpa(data.gpaCourses, activeScale, data.settings),
@@ -97,11 +99,36 @@ export const GpaCalculatorPage: React.FC = () => {
 
   const handleSaveCustomScale = (e: React.FormEvent) => {
     e.preventDefault();
+    setScaleError('');
+    const seen = new Set<string>();
+    const normalized: GradingScaleTier[] = [];
+    for (const tier of customTiers) {
+      const letter = tier.letter.trim();
+      if (!letter) {
+        setScaleError('Every grading tier must have a non-empty letter label.');
+        return;
+      }
+      const key = letter.toUpperCase();
+      if (seen.has(key)) {
+        setScaleError(`Duplicate letter grade "${letter}" is not allowed.`);
+        return;
+      }
+      if (!Number.isFinite(tier.minPercent) || tier.minPercent < 0 || tier.minPercent > 100) {
+        setScaleError(`Minimum percentage for "${letter}" must be between 0 and 100.`);
+        return;
+      }
+      if (!Number.isFinite(tier.gpaPoints) || tier.gpaPoints < 0) {
+        setScaleError(`GPA points for "${letter}" must be 0 or greater.`);
+        return;
+      }
+      seen.add(key);
+      normalized.push({ letter, minPercent: tier.minPercent, gpaPoints: tier.gpaPoints });
+    }
     const newScale: GradingScaleConfig = {
       id: `custom-${Date.now()}`,
       name: customScaleName.trim() || 'Custom Scale',
       type: 'custom',
-      tiers: [...customTiers].sort((a, b) => b.minPercent - a.minPercent),
+      tiers: normalized.sort((a, b) => b.minPercent - a.minPercent),
     };
     updateSettings({
       customScales: [...data.settings.customScales, newScale],
@@ -384,12 +411,30 @@ export const GpaCalculatorPage: React.FC = () => {
                           min="0.5"
                           max="10"
                           step="0.5"
-                          value={course.credits}
-                          onChange={(e) =>
-                            handleUpdateCourse(course.id, {
-                              credits: Math.max(0.5, parseFloat(e.target.value) || 1),
-                            })
-                          }
+                          value={creditDrafts[course.id] ?? String(course.credits)}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            setCreditDrafts((prev) => ({ ...prev, [course.id]: raw }));
+                            const parsed = parseFloat(raw);
+                            if (Number.isFinite(parsed) && parsed >= 0.5) {
+                              handleUpdateCourse(course.id, { credits: Math.min(10, parsed) });
+                            }
+                          }}
+                          onBlur={() => {
+                            const raw = creditDrafts[course.id];
+                            if (raw !== undefined) {
+                              const parsed = parseFloat(raw);
+                              const safe = Number.isFinite(parsed)
+                                ? Math.min(10, Math.max(0.5, parsed))
+                                : course.credits;
+                              handleUpdateCourse(course.id, { credits: safe });
+                              setCreditDrafts((prev) => {
+                                const next = { ...prev };
+                                delete next[course.id];
+                                return next;
+                              });
+                            }
+                          }}
                           className="font-mono-num w-20 rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-sm text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                         />
                       </td>
@@ -439,9 +484,9 @@ export const GpaCalculatorPage: React.FC = () => {
           Active Scale Reference: {activeScale.name}
         </h3>
         <div className="mt-3 flex flex-wrap gap-2">
-          {activeScale.tiers.map((t) => (
+          {activeScale.tiers.map((t, idx) => (
             <div
-              key={t.letter}
+              key={`${t.letter}-${idx}`}
               className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs dark:border-slate-800 dark:bg-slate-800/60"
             >
               <span className="font-bold text-slate-900 dark:text-white">{t.letter}</span>{' '}
@@ -462,6 +507,14 @@ export const GpaCalculatorPage: React.FC = () => {
         maxWidth="max-w-lg"
       >
         <form onSubmit={handleSaveCustomScale} className="space-y-4">
+          {scaleError && (
+            <div
+              role="alert"
+              className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-[#DC2626] dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
+            >
+              {scaleError}
+            </div>
+          )}
           <div>
             <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
               Scale Name
@@ -490,28 +543,37 @@ export const GpaCalculatorPage: React.FC = () => {
                 />
                 <input
                   type="number"
+                  min="0"
+                  max="100"
                   value={tier.minPercent}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    setScaleError('');
                     setCustomTiers((prev) =>
                       prev.map((t, i) =>
-                        i === idx ? { ...t, minPercent: parseFloat(e.target.value) || 0 } : t
+                        i === idx
+                          ? { ...t, minPercent: e.target.value === '' ? 0 : Number(e.target.value) }
+                          : t
                       )
-                    )
-                  }
+                    );
+                  }}
                   placeholder="Min %"
                   className="font-mono-num rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
                 <input
                   type="number"
+                  min="0"
                   step="0.1"
                   value={tier.gpaPoints}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    setScaleError('');
                     setCustomTiers((prev) =>
                       prev.map((t, i) =>
-                        i === idx ? { ...t, gpaPoints: parseFloat(e.target.value) || 0 } : t
+                        i === idx
+                          ? { ...t, gpaPoints: e.target.value === '' ? 0 : Number(e.target.value) }
+                          : t
                       )
-                    )
-                  }
+                    );
+                  }}
                   placeholder="GPA"
                   className="font-mono-num rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />

@@ -141,9 +141,14 @@ export function letterToScaleTier(
   scale: GradingScaleConfig
 ): GradingScaleTier | null {
   const normalized = letter.trim().toUpperCase();
-  return (
-    scale.tiers.find((t) => t.letter.toUpperCase() === normalized) ?? null
-  );
+  const exact = scale.tiers.find((t) => t.letter.toUpperCase() === normalized);
+  if (exact) return exact;
+  // Fall back to base letter (e.g. "A-" or "B+" -> "A" / "B") when switching to a coarser scale.
+  const base = normalized.replace(/[+-]+$/, '');
+  if (base && base !== normalized) {
+    return scale.tiers.find((t) => t.letter.toUpperCase() === base) ?? null;
+  }
+  return null;
 }
 
 export function getWeightingBonus(
@@ -675,28 +680,32 @@ export function calculateOverallStats(
     else if (gpaTrendDelta <= -0.04 || averageTrendDelta <= -0.75) gpaTrend = 'declining';
   }
 
-  // Global Category Performance
+  // Global Category Performance (weighted by subject credits & effective category share)
   const globalCatMap = new Map<
     AssignmentCategory,
-    { scoreSum: number; count: number; missing: number; weightSum: number }
+    { weightedScoreSum: number; scoreWeightSum: number; count: number; missing: number; weightSum: number }
   >();
 
   for (const sa of subjectAnalytics) {
+    const credits = sa.subject.credits > 0 ? sa.subject.credits : 1;
     for (const cb of sa.categoryBreakdown) {
       if (cb.completedCount + cb.missingCount === 0 && cb.configuredWeight === 0) continue;
       const prev = globalCatMap.get(cb.category) ?? {
-        scoreSum: 0,
+        weightedScoreSum: 0,
+        scoreWeightSum: 0,
         count: 0,
         missing: 0,
         weightSum: 0,
       };
+      const share = cb.effectiveWeight * credits;
       if (cb.averagePercent !== null) {
-        const n = cb.completedCount + cb.missingCount;
-        prev.scoreSum += cb.averagePercent * n;
-        prev.count += n;
+        const scoreWeight = share > 0 ? share : credits;
+        prev.weightedScoreSum += cb.averagePercent * scoreWeight;
+        prev.scoreWeightSum += scoreWeight;
+        prev.count += cb.completedCount + cb.missingCount;
       }
       prev.missing += cb.missingCount;
-      prev.weightSum += cb.effectiveWeight;
+      prev.weightSum += share;
       globalCatMap.set(cb.category, prev);
     }
   }
@@ -712,7 +721,10 @@ export function calculateOverallStats(
     categoryPerformance.push({
       category: cat,
       label: CATEGORY_LABELS[cat],
-      averagePercent: roundTo(val.scoreSum / val.count, 1),
+      averagePercent: roundTo(
+        val.scoreWeightSum > 0 ? val.weightedScoreSum / val.scoreWeightSum : 0,
+        1
+      ),
       assignmentsCount: val.count,
       missingCount: val.missing,
       totalWeightShare:

@@ -267,7 +267,13 @@ export const AnalyticsPage: React.FC = () => {
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" opacity={0.5} />
                 <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
-                <YAxis domain={[70, 100]} tick={{ fontSize: 11, fill: '#64748B' }} />
+                <YAxis
+                  domain={[
+                    (dataMin: number) => Math.max(0, Math.floor(dataMin / 5) * 5 - 5),
+                    100,
+                  ]}
+                  tick={{ fontSize: 11, fill: '#64748B' }}
+                />
                 <Tooltip
                   formatter={(v: number, name: string) => [
                     name === 'averagePercent' ? `${v.toFixed(1)}%` : v.toFixed(2),

@@ -4,6 +4,7 @@ import { GradeProvider, useGradePilot } from './context/GradeContext';
 import { AppShell } from './components/layout/AppShell';
 import { AssignmentModal } from './components/modals/AssignmentModal';
 import { OnboardingModal } from './components/modals/OnboardingModal';
+import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { ToastContainer } from './components/ui/Primitives';
 import { DashboardPage } from './pages/DashboardPage';
 import { SubjectsPage } from './pages/SubjectsPage';
@@ -90,11 +91,13 @@ const GradePilotRouter: React.FC = () => {
 
 export function App() {
   return (
-    <MotionConfig reducedMotion="user">
-      <GradeProvider>
-        <GradePilotRouter />
-      </GradeProvider>
-    </MotionConfig>
+    <ErrorBoundary>
+      <MotionConfig reducedMotion="user">
+        <GradeProvider>
+          <GradePilotRouter />
+        </GradeProvider>
+      </MotionConfig>
+    </ErrorBoundary>
   );
 }
 
