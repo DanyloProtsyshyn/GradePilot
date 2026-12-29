@@ -38,7 +38,22 @@
   h1, h2, h3 { overflow-wrap: anywhere; }
   svg.lucide { flex-shrink: 0; }
   dialog { color: inherit; }
-  dialog::backdrop { background: rgb(15 23 42 / 42%); backdrop-filter: blur(4px); }
+  dialog[open] {
+    animation: dialog-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  dialog::backdrop {
+    background: rgb(15 23 42 / 42%);
+    backdrop-filter: blur(4px);
+    animation: backdrop-fade 180ms ease-out both;
+  }
+  @keyframes dialog-enter {
+    from { opacity: 0; transform: translateY(10px) scale(0.975); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes backdrop-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
 
   /* Custom subtle scrollbars */
   ::-webkit-scrollbar {
@@ -229,7 +244,7 @@ input[type='range'].gradepilot-slider::-moz-range-thumb {
   .chart-title { font-size: 15px; }
 }
 
-.bulk-grades { max-width: 100%; contain: inline-size; }
+.bulk-grades { position: relative; max-width: 100%; contain: paint; }
 @media (max-width: 800px) {
   .bulk-grades table, .bulk-grades tbody { display: block; min-width: 0; }
   .bulk-grades thead { display: none; }
@@ -257,4 +272,22 @@ input[type='range'].gradepilot-slider::-moz-range-thumb {
   .bulk-grades td[data-label="Date"] { grid-column: 1 / -1; }
   .bulk-grades td[data-label="Actions"] { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; }
   .bulk-grades td[data-label="Actions"]::before { margin: 0; }
+}
+
+@media (max-width: 767px) {
+  .grade-history, .grade-history tbody { display: block; }
+  .grade-history thead { display: none; }
+  .grade-history tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    align-items: center;
+    padding: .875rem 0;
+  }
+  .grade-history td { padding: 0; }
+  .grade-history td:first-child { width: 100%; overflow-wrap: anywhere; }
+  .grade-history td:nth-child(3) { margin-left: auto; }
+  .grade-history td:nth-child(4) { width: 100%; }
+  .grade-history td:nth-child(5) { display: flex; align-items: center; width: 100%; }
+  .grade-history td:last-child { margin-left: auto; }
 }

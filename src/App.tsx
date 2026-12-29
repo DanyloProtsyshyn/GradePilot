@@ -1,4 +1,5 @@
 import React from 'react';
+import { MotionConfig } from 'framer-motion';
 import { GradeProvider, useGradePilot } from './context/GradeContext';
 import { AppShell } from './components/layout/AppShell';
 import { AssignmentModal } from './components/modals/AssignmentModal';
@@ -89,9 +90,11 @@ const GradePilotRouter: React.FC = () => {
 
 export function App() {
   return (
-    <GradeProvider>
-      <GradePilotRouter />
-    </GradeProvider>
+    <MotionConfig reducedMotion="user">
+      <GradeProvider>
+        <GradePilotRouter />
+      </GradeProvider>
+    </MotionConfig>
   );
 }
 

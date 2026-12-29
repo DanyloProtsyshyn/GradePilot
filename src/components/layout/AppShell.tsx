@@ -6,6 +6,7 @@ import {
 import { PageId, useGradePilot } from '../../context/GradeContext';
 import { dateKey, shortDate } from '../../utils/dates';
 import { Dialog } from '../ui/Primitives';
+import { PageTransition } from '../ui/MotionPrimitives';
 import { Brand, Navigation, pages } from './Navigation';
 import { FloatingAssistant } from './FloatingAssistant';
 import { SearchDialog } from './SearchDialog';
@@ -155,8 +156,11 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     return () => window.removeEventListener('keydown', handleKey);
   }, []);
 
-  const toggleChat = () => setChat(!chat);
-  const add = () => data.subjects.length ? openQuickAddAssignment(selectedSubjectId ?? undefined) : setActivePage('subjects');
+  const toggleChat = () => {
+    if (activePage === 'assistant') document.getElementById('assistant-question')?.focus();
+    else setChat(!chat);
+  };
+  const add = () => data.subjects.length ? openQuickAddAssignment(activePage === 'subjects' && selectedSubjectId ? selectedSubjectId : undefined) : setActivePage('subjects');
 
   return (
     <div className="min-h-dvh bg-brand-bg text-[#171f36] dark:bg-[#0b1120] dark:text-slate-100">
@@ -180,7 +184,9 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </div>
         </header>
         <main id="main" tabIndex={-1} className="mx-auto scroll-mt-20 outline-none max-w-[1512px] px-4 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-7 lg:pb-10 xl:px-8 xl:pt-8 2xl:px-10">
-          {children}
+          <PageTransition key={activePage + (selectedSubjectId ?? '')}>
+            {children}
+          </PageTransition>
           <footer className="mt-10 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-4 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400">
             <span>GradePilot · Academic data stored locally in your browser</span>
             <div className="flex items-center gap-4">

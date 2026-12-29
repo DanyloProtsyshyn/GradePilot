@@ -1,9 +1,11 @@
+import { motion } from 'framer-motion';
 import {
   Archive, BookOpen, Calculator, CalendarDays, ChartNoAxesCombined, ClipboardList,
   FileChartColumn, FileText, FlaskConical, LayoutDashboard, LucideIcon, PenLine, Settings,
   ShieldCheck, Sparkles, Trophy, X, ArrowUpRight,
 } from 'lucide-react';
 import { PageId, useGradePilot } from '../../context/GradeContext';
+import { MOTION_SPRING } from '../ui/MotionPrimitives';
 
 interface NavItem {
   id: PageId;
@@ -74,15 +76,23 @@ export function Navigation({ compact = false, closeDrawer, onAssistant }: Naviga
               return (
                 <button key={id} type="button" aria-label={label} title={compact ? label : undefined}
                   aria-current={active ? 'page' : undefined}
-                  className={`nav-item my-0.5 flex h-[42px] w-full items-center gap-3 rounded-[10px] text-[14px] tracking-[-.012em] transition-colors ${compact ? 'justify-center' : 'px-3'} ${
-                    active ? 'bg-[#ecedff] font-semibold text-[#4350e3] dark:bg-indigo-500/20 dark:text-indigo-300'
+                  className={`nav-item relative my-0.5 flex h-[42px] w-full items-center gap-3 rounded-[10px] text-[14px] tracking-[-.012em] transition-colors ${compact ? 'justify-center' : 'px-3'} ${
+                    active ? 'font-semibold text-[#4350e3] dark:text-indigo-300'
                       : 'font-medium text-[#535e75] hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
                   }`}
                   onClick={() => { setActivePage(id); closeDrawer?.(); }}>
-                  <Icon size={19} strokeWidth={active ? 2 : 1.8} className={active ? '' : 'text-[#768198] dark:text-slate-400'} fill={id === 'dashboard' && active ? 'currentColor' : 'none'} />
-                  {!compact && label}
+                  {active && (
+                    <motion.span
+                      layoutId={closeDrawer ? 'drawer-nav-active-bg' : 'sidebar-nav-active-bg'}
+                      transition={MOTION_SPRING}
+                      aria-hidden="true"
+                      className="absolute inset-0 -z-0 rounded-[10px] bg-[#ecedff] dark:bg-indigo-500/20"
+                    />
+                  )}
+                  <Icon size={19} strokeWidth={active ? 2 : 1.8} className={`relative z-10 ${active ? '' : 'text-[#768198] dark:text-slate-400'}`} fill={id === 'dashboard' && active ? 'currentColor' : 'none'} />
+                  {!compact && <span className="relative z-10">{label}</span>}
                   {id === 'subjects' && !compact && (
-                    <span className="ml-auto rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">{data.subjects.length}</span>
+                    <span className="relative z-10 ml-auto rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">{data.subjects.length}</span>
                   )}
                 </button>
               );

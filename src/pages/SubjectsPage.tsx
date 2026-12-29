@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { SubjectIcon } from '../components/ui/SubjectIcon';
+import { MOTION_EASE, MOTION_SPRING } from '../components/ui/MotionPrimitives';
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -46,7 +48,7 @@ export const SubjectsPage: React.FC = () => {
   };
 
   if (selectedSubjectId) {
-    return <SubjectDetailView subjectId={selectedSubjectId} />;
+    return <SubjectDetailView key={selectedSubjectId} subjectId={selectedSubjectId} />;
   }
 
   return (
@@ -77,21 +79,47 @@ export const SubjectsPage: React.FC = () => {
       ) : (
         <>
           <div className="flex gap-5 border-b border-slate-200 text-sm font-medium dark:border-slate-800">
-            {['All subjects', 'Needs attention'].map((label, i) => (
-              <button type="button" key={label} onClick={() => setAttentionOnly(i === 1)} aria-pressed={attentionOnly === (i === 1)}
-                className="border-b-2 border-transparent pb-3 text-slate-500 hover:text-brand-blue aria-pressed:border-brand-blue aria-pressed:text-brand-blue dark:text-slate-400 dark:aria-pressed:text-indigo-300">
-                {label} <span className="ml-1 text-xs">{i ? overall.attentionSubjects.length : overall.totalSubjects}</span>
-              </button>
-            ))}
+            {['All subjects', 'Needs attention'].map((label, i) => {
+              const selected = attentionOnly === (i === 1);
+              return (
+                <button
+                  type="button"
+                  key={label}
+                  onClick={() => setAttentionOnly(i === 1)}
+                  aria-pressed={selected}
+                  className="relative pb-3 text-slate-500 transition-colors hover:text-brand-blue aria-pressed:text-brand-blue dark:text-slate-400 dark:aria-pressed:text-indigo-300"
+                >
+                  {label} <span className="ml-1 text-xs">{i ? overall.attentionSubjects.length : overall.totalSubjects}</span>
+                  {selected && (
+                    <motion.span
+                      layoutId="subjects-filter-underline"
+                      transition={MOTION_SPRING}
+                      aria-hidden="true"
+                      className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-brand-blue dark:bg-indigo-300"
+                    />
+                  )}
+                </button>
+              );
+            })}
           </div>
           {!subjects.length && <p className="text-sm text-slate-500 dark:text-slate-400">No subjects need attention right now.</p>}
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 xl:gap-5">
-            {subjects.map((sa) => {
+          <motion.div layout className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 xl:gap-5">
+            <AnimatePresence mode="popLayout">
+            {subjects.map((sa, idx) => {
               const { subject, currentPercentage: pct } = sa;
               const Trend = sa.trend === 'improving' ? ArrowUpRight : sa.trend === 'declining' ? ArrowDownRight : Minus;
               const courseLevel = subject.weighting === 'ap_ib' ? 'AP/IB' : subject.weighting === 'honors' ? 'Honors' : 'Regular';
               return (
-                <Card key={subject.id} className="flex flex-col p-4 transition-shadow hover:shadow-card-hover sm:p-5">
+                <motion.div
+                  key={subject.id}
+                  layout
+                  initial={{ opacity: 0, y: 12, scale: 0.985 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.96 }}
+                  transition={{ duration: 0.28, delay: Math.min(idx * 0.035, 0.21), ease: MOTION_EASE }}
+                  className="flex"
+                >
+                <Card className="flex w-full flex-col p-4 transition-shadow hover:shadow-card-hover sm:p-5">
                   <button type="button" className="group flex flex-1 flex-col rounded-lg text-left"
                     aria-label={`View ${subject.name} details`} onClick={() => openSubjectDetail(subject.id)}>
                     <span className="flex w-full items-center gap-3">
@@ -135,9 +163,11 @@ export const SubjectsPage: React.FC = () => {
                     </button>
                   </div>
                 </Card>
+                </motion.div>
               );
             })}
-          </div>
+            </AnimatePresence>
+          </motion.div>
         </>
       )}
 

@@ -247,6 +247,8 @@ export const AiAssistantPage: React.FC = () => {
           className="flex items-center gap-3 border-t border-slate-100 p-4 dark:border-slate-800"
         >
           <input
+            id="assistant-question"
+            aria-label="Ask about your grades"
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}

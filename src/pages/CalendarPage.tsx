@@ -3,8 +3,8 @@ import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, CircleAlert, Plu
 import { useGradePilot } from '../context/GradeContext';
 import { CATEGORY_LABELS } from '../engine/gradeEngine';
 import { Assignment } from '../types/grade';
-import { Badge, Card, EmptyState } from '../components/ui/Primitives';
-import { dateFromKey, dateKey } from '../utils/dates';
+import { Badge, Card, EmptyState, Modal } from '../components/ui/Primitives';
+import { dateFromKey, dateKey, shortDate } from '../utils/dates';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const isBeforeToday = (key: string) => key < dateKey();
@@ -12,6 +12,7 @@ const isBeforeToday = (key: string) => key < dateKey();
 export const CalendarPage: React.FC = () => {
   const { data, openAssignment, setActivePage, openQuickAddAssignment } =
     useGradePilot();
+  const [day, setDay] = useState<string | null>(null);
   const [cursor, setCursor] = useState(
     () => new Date(new Date().getFullYear(), new Date().getMonth(), 1)
   );
@@ -66,11 +67,11 @@ export const CalendarPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
+          <h1 className="text-[26px] font-bold tracking-[-.04em] sm:text-[30px]">
             Deadline Calendar
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Select a date to add a deadline or an assignment to edit it.
+            Select a date to plan work or review assignments.
           </p>
         </div>
         <div className="flex items-center gap-2 self-start sm:self-auto">
@@ -80,7 +81,7 @@ export const CalendarPage: React.FC = () => {
           <button
             type="button"
             onClick={() => openQuickAddAssignment(undefined, dateKey())}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700"
+            className="action"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             Add deadline
@@ -88,7 +89,7 @@ export const CalendarPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_19rem]">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_19rem]">
         <Card className="overflow-hidden">
           <div className="flex items-center justify-between border-b border-slate-100 p-4 dark:border-slate-800 sm:p-5">
             <button
@@ -101,7 +102,7 @@ export const CalendarPage: React.FC = () => {
             </button>
             <div className="text-center">
               <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                {cursor.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
+                {cursor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
               </h2>
               <button
                 type="button"
@@ -124,14 +125,13 @@ export const CalendarPage: React.FC = () => {
           </div>
 
           <div
-            role="grid"
-            aria-label={cursor.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
+            role="group"
+            aria-label={cursor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
             className="grid grid-cols-7 border-l border-t border-slate-100 dark:border-slate-800"
           >
             {WEEKDAYS.map((day) => (
               <div
                 key={day}
-                role="columnheader"
                 className="border-b border-r border-slate-100 bg-slate-50 px-1 py-2 text-center text-[10px] font-semibold uppercase tracking-wide text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 sm:text-xs"
               >
                 {day}
@@ -143,13 +143,13 @@ export const CalendarPage: React.FC = () => {
                   <div
                     key={`blank-${index}`}
                     aria-hidden="true"
-                    className="min-h-20 border-b border-r border-slate-100 bg-slate-50/40 dark:border-slate-800 dark:bg-slate-900/30 sm:min-h-28"
+                    className="min-h-14 border-b border-r border-slate-100 bg-slate-50/40 dark:border-slate-800 dark:bg-slate-900/30 sm:min-h-28"
                   />
                 );
               const key = dateKey(date);
               const items = itemsByDate.get(key) ?? [];
               const today = key === dateKey();
-              const formattedDate = date.toLocaleDateString(undefined, {
+              const formattedDate = date.toLocaleDateString('en-US', {
                 month: 'long',
                 day: 'numeric',
                 year: 'numeric',
@@ -157,11 +157,10 @@ export const CalendarPage: React.FC = () => {
               return (
                 <div
                   key={key}
-                  role="gridcell"
                   onClick={() => openQuickAddAssignment(undefined, key)}
-                  className="group relative min-h-20 cursor-pointer border-b border-r border-slate-100 p-1 transition-colors hover:bg-blue-50/40 dark:border-slate-800 dark:hover:bg-blue-950/20 sm:min-h-28 sm:p-1.5"
+                  className="group relative min-h-14 cursor-pointer border-b border-r border-slate-100 p-1 transition-colors hover:bg-blue-50/40 dark:border-slate-800 dark:hover:bg-blue-950/20 sm:min-h-28 sm:p-1.5"
                 >
-                  <div className="flex items-center justify-between gap-1">
+                  <div className="hidden items-center justify-between gap-1 sm:flex">
                     <span
                       className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-semibold ${
                         today
@@ -184,7 +183,26 @@ export const CalendarPage: React.FC = () => {
                       <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </div>
-                  <div className="mt-1 space-y-1">
+                  <button
+                    type="button"
+                    aria-label={items.length ? `View ${items.length} assignments on ${formattedDate}` : `Add deadline for ${formattedDate}`}
+                    className="flex min-h-12 w-full flex-col items-center justify-center gap-1.5 rounded-lg hover:bg-indigo-50 dark:hover:bg-slate-800 sm:hidden"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (items.length) setDay(key);
+                      else openQuickAddAssignment(undefined, key);
+                    }}
+                  >
+                    <span className={`grid h-6 w-6 place-items-center rounded-full text-xs font-medium ${today ? 'bg-brand-blue text-white' : ''}`}>
+                      {date.getDate()}
+                    </span>
+                    <span className="flex h-1.5 gap-0.5">
+                      {items.slice(0, 3).map((item) => (
+                        <span key={item.id} className={`h-1.5 w-1.5 rounded-full ${item.status === 'completed' ? 'bg-slate-300 dark:bg-slate-500' : isBeforeToday(key) || item.status === 'missing' ? 'bg-rose-500' : 'bg-brand-blue'}`}/>
+                      ))}
+                    </span>
+                  </button>
+                  <div className="mt-1 hidden space-y-1 sm:block">
                     {items.slice(0, 2).map((item) => {
                       const subject = subjectMap.get(item.subjectId);
                       const overdue = item.status !== 'completed' && isBeforeToday(item.date);
@@ -215,21 +233,27 @@ export const CalendarPage: React.FC = () => {
                       );
                     })}
                     {items.length > 2 && (
-                      <p className="px-1 text-[10px] font-medium text-slate-600 dark:text-slate-400">
+                      <button type="button" onClick={(e) => { e.stopPropagation(); setDay(key); }}
+                        className="px-1 text-[11px] font-semibold text-brand-blue hover:underline dark:text-indigo-300">
                         +{items.length - 2} more
-                      </p>
+                      </button>
                     )}
                   </div>
                 </div>
               );
             })}
           </div>
+          <div className="flex flex-wrap justify-center gap-3 px-1 py-3 text-[11px] text-slate-500 dark:text-slate-400 sm:hidden">
+            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-brand-blue"/>Upcoming</span>
+            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-rose-500"/>Overdue</span>
+            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-slate-300 dark:bg-slate-500"/>Graded</span>
+          </div>
         </Card>
 
         <Card className="h-fit p-4 sm:p-5">
           <div className="mb-4 flex items-center gap-2">
             <CalendarDays className="h-4 w-4 text-[#2563EB]" aria-hidden="true" />
-            <h2 className="font-semibold text-slate-900 dark:text-white">Next deadlines</h2>
+            <h2 className="font-semibold text-slate-900 dark:text-white">Open assignments</h2>
           </div>
           <div className="space-y-3">
             {upcoming.map((item) => {
@@ -248,7 +272,7 @@ export const CalendarPage: React.FC = () => {
                       style={{ backgroundColor: subject?.color }}
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
+                      <p className="break-words text-sm font-semibold text-slate-800 dark:text-slate-100">
                         {item.title}
                       </p>
                       <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
@@ -264,14 +288,7 @@ export const CalendarPage: React.FC = () => {
                           : 'text-slate-600 dark:text-slate-400'
                       }`}
                     >
-                      {missing
-                        ? 'Missing'
-                        : overdue
-                          ? 'Overdue'
-                          : dateFromKey(item.date).toLocaleDateString(undefined, {
-                              month: 'short',
-                              day: 'numeric',
-                            })}
+                      {shortDate(item.date)}{missing ? ' · Missing' : overdue ? ' · Overdue' : ''}
                     </span>
                     <button
                       type="button"
@@ -300,6 +317,27 @@ export const CalendarPage: React.FC = () => {
           )}
         </Card>
       </div>
+      {day && (
+        <Modal open onClose={() => setDay(null)} title={dateFromKey(day).toLocaleDateString('en-US', { dateStyle: 'long' })}>
+          <div className="mb-4 divide-y divide-slate-100 dark:divide-slate-800">
+            {itemsByDate.get(day)?.map((item) => (
+              <button key={item.id} type="button" className="panel-row py-3" onClick={() => { setDay(null); openAssignment(item); }}>
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: subjectMap.get(item.subjectId)?.color }}/>
+                <span className="min-w-0 flex-1 break-words font-semibold">
+                  {item.title}
+                  <span className="block text-xs font-normal text-slate-500 dark:text-slate-400">
+                    {subjectMap.get(item.subjectId)?.name} · {item.status === 'completed' ? 'Graded' : item.status === 'missing' ? 'Missing' : isBeforeToday(day) ? 'Overdue' : 'Upcoming'}
+                  </span>
+                </span>
+                <ChevronRight size={16} />
+              </button>
+            ))}
+          </div>
+          <button className="action w-full" onClick={() => { setDay(null); openQuickAddAssignment(undefined, day); }}>
+            <Plus size={16}/> Add deadline
+          </button>
+        </Modal>
+      )}
     </div>
   );
 };

@@ -184,7 +184,7 @@ export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const setActivePage = useCallback((page: PageId) => {
     setActivePageState(page);
-    setSelectedSubjectId(null);
+    if (page !== 'simulator') setSelectedSubjectId(null);
   }, []);
 
   const openSubjectDetail = useCallback((subjectId: string) => {

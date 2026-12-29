@@ -336,7 +336,7 @@ export const ToastContainer: React.FC<{
   return (
     <div aria-live="polite" className="pointer-events-none fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-[60] flex max-w-[min(24rem,90vw)] flex-col gap-2 lg:bottom-6 lg:right-6">
       <AnimatePresence>
-        {toasts.map((t) => {
+        {toasts.slice(-1).map((t) => {
           const Icon =
             t.type === 'success'
               ? CheckCircle2
@@ -361,7 +361,7 @@ export const ToastContainer: React.FC<{
               initial={{ opacity: 0, y: 16, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 10, scale: 0.95 }}
-              className="pointer-events-auto flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-lg dark:border-slate-800 dark:bg-slate-900"
+              className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-lg dark:border-slate-800 dark:bg-slate-900"
             >
               <Icon className={`h-5 w-5 shrink-0 ${colorClass}`} />
               <div className="min-w-0">
@@ -374,7 +374,7 @@ export const ToastContainer: React.FC<{
                 type="button"
                 onClick={() => onDismiss(t.id)}
                 aria-label="Dismiss notification"
-                className="ml-2 rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"
+                className="pointer-events-auto ml-auto rounded-lg p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"
               >
                 <X className="h-4 w-4" />
               </button>

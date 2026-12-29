@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import { motion } from 'framer-motion';
 import { ArrowRight, BookOpen, CircleAlert, FlaskConical, Plus, Sparkles, TrendingUp } from 'lucide-react';
 import { useGradePilot } from '../context/GradeContext';
 import { Card, EmptyState } from '../components/ui/Primitives';
+import { FadeSlide, MOTION_EASE } from '../components/ui/MotionPrimitives';
 import { SubjectModal } from '../components/modals/SubjectModal';
 import { Summary } from '../components/dashboard/Summary';
 import { GradeChart } from '../components/dashboard/GradeChart';
@@ -41,9 +43,17 @@ function Insights() {
           <h2 className="panel-title">Grade breakdown</h2>
           <button className="text-action" onClick={() => setActivePage('analytics')}>Analytics <ArrowRight size={14}/></button>
         </div>
-        <div className="mb-5 flex h-3 overflow-hidden rounded-full">
-          {overall.categoryPerformance.map((cat, index) => <span key={cat.category} title={cat.label + ' · ' + cat.totalWeightShare + '%'}
-            style={{ background: colors[index], width: cat.totalWeightShare + '%' }} />)}
+        <div className="mb-5 flex h-3 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+          {overall.categoryPerformance.map((cat, index) => (
+            <motion.span
+              key={cat.category}
+              title={cat.label + ' · ' + cat.totalWeightShare + '%'}
+              initial={{ width: 0 }}
+              animate={{ width: cat.totalWeightShare + '%' }}
+              transition={{ duration: 0.6, delay: 0.1 + index * 0.04, ease: MOTION_EASE }}
+              style={{ background: colors[index] }}
+            />
+          ))}
         </div>
         <div className="grid grid-cols-[1fr_auto_auto] items-center gap-x-5 gap-y-3 text-[13px] tabular-nums">
           <span className="text-xs text-slate-500 dark:text-slate-400">Category</span>
@@ -107,15 +117,17 @@ export function DashboardPage() {
         </div>
       </div>
       <Summary />
-      <div className="overview-grid">
+      <FadeSlide delay={0.12} className="overview-grid">
         <GradeChart />
         <Assignments />
-      </div>
-      <div className="overview-grid">
+      </FadeSlide>
+      <FadeSlide delay={0.18} className="overview-grid">
         <SubjectPerformance />
         <Assignments recent />
-      </div>
-      <Insights />
+      </FadeSlide>
+      <FadeSlide delay={0.24}>
+        <Insights />
+      </FadeSlide>
     </div>
   );
 }

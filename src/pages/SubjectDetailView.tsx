@@ -33,6 +33,8 @@ import {
   getGradeColorClass,
   ProgressBar,
 } from '../components/ui/Primitives';
+import { SubjectIcon } from '../components/ui/SubjectIcon';
+import { shortDate } from '../utils/dates';
 import { SubjectModal } from '../components/modals/SubjectModal';
 
 export const SubjectDetailView: React.FC<{ subjectId: string }> = ({ subjectId }) => {
@@ -117,10 +119,7 @@ export const SubjectDetailView: React.FC<{ subjectId: string }> = ({ subjectId }
             Back to My Subjects
           </button>
           <div className="flex flex-wrap items-center gap-3">
-            <span
-              className="h-4 w-4 rounded-full"
-              style={{ backgroundColor: subject.color }}
-            />
+            <SubjectIcon subject={subject} />
             <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
               {subject.name}
             </h1>
@@ -180,12 +179,12 @@ export const SubjectDetailView: React.FC<{ subjectId: string }> = ({ subjectId }
       </div>
 
       {/* Individual Subject Metrics Grid */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         <Card className="p-4">
           <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Current Grade
           </p>
-          <div className="mt-1.5 flex items-baseline gap-2">
+          <div className="mt-1.5 flex flex-wrap items-baseline gap-2">
             {analytics.currentPercentage !== null ? (
               <>
                 <AnimatedNumber
@@ -206,7 +205,7 @@ export const SubjectDetailView: React.FC<{ subjectId: string }> = ({ subjectId }
               <span className="text-xl font-bold text-slate-400">—</span>
             )}
           </div>
-          <p className="mt-1 text-[11px] text-slate-400">
+          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
             GPA: {analytics.weightedGpa?.toFixed(2) ?? '—'} W ({analytics.unweightedGpa?.toFixed(2) ?? '—'} UW)
           </p>
         </Card>
@@ -215,7 +214,7 @@ export const SubjectDetailView: React.FC<{ subjectId: string }> = ({ subjectId }
           <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Grade Trend
           </p>
-          <div className="mt-1.5 flex items-center gap-1.5">
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             {analytics.trend === 'improving' ? (
               <ArrowUpRight className="h-5 w-5 text-[#16A34A]" />
             ) : analytics.trend === 'declining' ? (
@@ -223,7 +222,7 @@ export const SubjectDetailView: React.FC<{ subjectId: string }> = ({ subjectId }
             ) : (
               <Minus className="h-5 w-5 text-[#2563EB]" />
             )}
-            <span className="text-lg font-bold capitalize text-slate-900 dark:text-white">
+            <span className="text-sm font-bold capitalize min-[420px]:text-base text-slate-900 dark:text-white">
               {analytics.trend}
             </span>
           </div>
@@ -242,7 +241,7 @@ export const SubjectDetailView: React.FC<{ subjectId: string }> = ({ subjectId }
               ? `${analytics.averageAssignmentScore.toFixed(1)}%`
               : '—'}
           </p>
-          <p className="mt-1 text-[11px] text-slate-400">Unweighted assignment mean</p>
+          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Unweighted assignment mean</p>
         </Card>
 
         <Card className="p-4">
@@ -252,7 +251,7 @@ export const SubjectDetailView: React.FC<{ subjectId: string }> = ({ subjectId }
           <p className="font-mono-num mt-1.5 text-2xl font-bold text-[#16A34A]">
             {analytics.highestScore !== null ? `${analytics.highestScore.toFixed(1)}%` : '—'}
           </p>
-          <p className="mt-1 text-[11px] text-slate-400">Best graded item</p>
+          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Best graded item</p>
         </Card>
 
         <Card className="p-4">
@@ -268,7 +267,7 @@ export const SubjectDetailView: React.FC<{ subjectId: string }> = ({ subjectId }
           >
             {analytics.lowestScore !== null ? `${analytics.lowestScore.toFixed(1)}%` : '—'}
           </p>
-          <p className="mt-1 text-[11px] text-slate-400">Lowest graded item</p>
+          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Lowest graded item</p>
         </Card>
 
         <Card className="p-4">
@@ -418,7 +417,7 @@ export const SubjectDetailView: React.FC<{ subjectId: string }> = ({ subjectId }
                         <span className="font-semibold text-slate-900 dark:text-white">
                           {cb.label}
                         </span>
-                        <span className="font-mono-num text-[11px] text-slate-400">
+                        <span className="font-mono-num text-[11px] text-slate-500 dark:text-slate-400">
                           Weight: {cb.configuredWeight.toFixed(0)}%
                           {cb.effectiveWeight !== cb.configuredWeight && cb.effectiveWeight > 0
                             ? ` (Active ${cb.effectiveWeight.toFixed(0)}%)`
@@ -457,10 +456,10 @@ export const SubjectDetailView: React.FC<{ subjectId: string }> = ({ subjectId }
         <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
             <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-              Assignment History & Exact Grade Impact
+              Assignment history
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              See how every individual assignment shifted your cumulative {subject.name} grade
+              How each assignment affected your grade in {subject.name}.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -468,8 +467,9 @@ export const SubjectDetailView: React.FC<{ subjectId: string }> = ({ subjectId }
               <button
                 key={f}
                 type="button"
+                aria-pressed={statusFilter === f}
                 onClick={() => setStatusFilter(f)}
-                className={`rounded-lg px-2.5 py-1 text-xs font-medium capitalize transition ${
+                className={`rounded-lg px-2.5 py-2 text-xs font-medium capitalize transition ${
                   statusFilter === f
                     ? 'bg-[#2563EB] text-white'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
@@ -489,7 +489,7 @@ export const SubjectDetailView: React.FC<{ subjectId: string }> = ({ subjectId }
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="grade-history w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:text-slate-400">
                   <th className="py-3 pr-4">Assignment</th>
@@ -520,7 +520,7 @@ export const SubjectDetailView: React.FC<{ subjectId: string }> = ({ subjectId }
                         <Badge variant="slate">{CATEGORY_LABELS[a.category]}</Badge>
                       </td>
                       <td className="font-mono-num px-3 py-3 text-xs text-slate-500 dark:text-slate-400">
-                        {a.date}
+                        {shortDate(a.date)}
                       </td>
                       <td className="font-mono-num px-3 py-3 font-semibold">
                         {a.status === 'upcoming' ? (
@@ -538,6 +538,7 @@ export const SubjectDetailView: React.FC<{ subjectId: string }> = ({ subjectId }
                         )}
                       </td>
                       <td className="font-mono-num px-3 py-3 text-xs">
+                        <span className="mr-1 text-slate-500 md:hidden">Impact</span>
                         {hist ? (
                           <div>
                             <span
@@ -578,16 +579,16 @@ export const SubjectDetailView: React.FC<{ subjectId: string }> = ({ subjectId }
                           <button
                             type="button"
                             onClick={() => openAssignment(a)}
-                            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-                            aria-label="Edit assignment"
+                            className="icon-button"
+                            aria-label={`Edit ${a.title}`}
                           >
                             <Edit3 className="h-4 w-4" />
                           </button>
                           <button
                             type="button"
                             onClick={() => setDeletingAssignmentId(a.id)}
-                            className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-[#DC2626] dark:hover:bg-red-950/40"
-                            aria-label="Delete assignment"
+                            className="icon-button hover:text-rose-600"
+                            aria-label={`Delete ${a.title}`}
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>

@@ -43,10 +43,10 @@ import {
 } from '../components/ui/Primitives';
 
 export const SimulatorPage: React.FC = () => {
-  const { data, overall, setActivePage } = useGradePilot();
+  const { data, overall, selectedSubjectId, setActivePage } = useGradePilot();
   const scale = getActiveScale(data.settings);
 
-  const [subjectId, setSubjectId] = useState<string>(data.subjects[0]?.id ?? '');
+  const [subjectId, setSubjectId] = useState<string>(selectedSubjectId ?? data.subjects[0]?.id ?? '');
   const [simTitle, setSimTitle] = useState('Upcoming Exam');
   const [simCategory, setSimCategory] = useState<AssignmentCategory>('tests');
   const [simScore, setSimScore] = useState<number>(95);
