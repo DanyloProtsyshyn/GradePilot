@@ -1,0 +1,39 @@
+<svg viewBox="0 0 600 168" xmlns="http://www.w3.org/2000/svg" fill="none">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="504" y2="154" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#3846d5"/><stop offset=".5" stop-color="#5965ee"/><stop offset="1" stop-color="#a2aeff"/>
+    </linearGradient>
+    <linearGradient id="ridge" x2="0" y2="1">
+      <stop stop-color="#adbaff" stop-opacity=".2"/><stop offset="1" stop-color="#ccd2ff"/>
+    </linearGradient>
+    <path id="pine" d="M-6 0h12L2-7h3L1-14h2L0-21l-3 7h2l-4 7h3z"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h600v168H0z"/>
+  <circle cx="531" cy="132" r="96" fill="white" opacity=".075"/>
+  <circle cx="531" cy="132" r="75" fill="white" opacity=".1"/>
+  <circle cx="531" cy="132" r="52" fill="#fff8ec" opacity=".82"/>
+  <path d="m0 142 63-17 26 10 40-16 59 24 92-14 36 6 89-42 49 26 11-6 40 17 51-27 44 17v48H0Z" fill="url(#ridge)"/>
+  <path d="m127 168 123-21 24 3 53-25 32 9 65-25 29 7 21-16 69 31 57-56v93Z" fill="#9ca6ff"/>
+  <path d="m487 149 19-32 26-14 17-17 11 2 17-22 23-12v114H472Z" fill="#8696f9"/>
+  <path d="m515 121 34-35 11 2 17-22 23-12-18 18 3 9-7-4-22 30 5-12-8 3-5-6Z" fill="#e2e7ff"/>
+  <path d="m291 168 95-32 30 4 67-24 35 7 58-23 24-18v86Z" fill="#7482ef"/>
+  <path d="M0 135c101 20 158 20 218 22s93-16 157-9c73 8 145-24 225-42v62H0Z" fill="#5965da"/>
+  <path d="M0 153c69-4 69 6 163 15H0Zm374 15c54-9 121-20 142-28 28-11 51-7 84-19v47Z" fill="#4352c4"/>
+  <g fill="#3c48b4">
+    <path d="M468 168q91-36 132-34v34Z"/>
+    <use href="#pine" transform="translate(518 158) scale(.65)"/><use href="#pine" transform="translate(526 157) scale(.92)"/>
+    <use href="#pine" transform="translate(543 149) scale(.6)"/><use href="#pine" transform="translate(550 148) scale(.8)"/>
+    <use href="#pine" transform="translate(558 148) scale(1.15)"/><use href="#pine" transform="translate(570 141) scale(.72)"/>
+    <use href="#pine" transform="translate(582 144) scale(1.5)"/><use href="#pine" transform="translate(595 140) scale(1.9)"/>
+  </g>
+  <g fill="#fff" opacity=".65">
+    <circle cx="312" cy="25" r="1.8"/><circle cx="390" cy="51" r="1.3"/><circle cx="569" cy="20" r="1.8"/>
+    <path d="m369 74 1.6 5 4.4 1-4.4 1.5L369 87l-1.5-5.5L363 80l4.5-1Z"/>
+  </g>
+  <path d="M239 167c34-10 51-54 117-54 75 0 54-46 27-20-23 22 32 37 77-17" stroke="#fafcff" stroke-dasharray="4 6" stroke-width="1.8" stroke-linecap="round" opacity=".85"/>
+  <path d="m411 40 119-21-82 41Z" fill="white"/>
+  <path d="m448 60 82-41-72 52-4 22Z" fill="#a5b7ff"/>
+  <path d="m458 71-4 22 21-11Z" fill="#7286f0"/>
+  <path d="m458 71 72-52-34 76Z" fill="#ecf2ff"/>
+  <path d="m458 71 72-52-65 56Z" fill="#fff"/>
+</svg>

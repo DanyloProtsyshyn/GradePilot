@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Compass, Sparkles, SquarePen } from 'lucide-react';
+import { ArrowRight, Check, HardDrive, Sparkles, SquarePen } from 'lucide-react';
 import { DEFAULT_SCALES } from '../../engine/gradeEngine';
-import { Modal } from '../ui/Primitives';
+import { Dialog } from '../ui/Primitives';
 
 interface OnboardingModalProps {
   open: boolean;
@@ -29,118 +29,71 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ open, onComple
     });
   };
 
+  if (!open) return null;
+  const options = [
+    { id: 'demo', title: 'Try with demo data', icon: Sparkles, detail: 'Explore sample courses, grades and deadlines.' },
+    { id: 'fresh', title: 'Start fresh', icon: SquarePen, detail: 'Add your own subjects to an empty gradebook.' },
+  ] as const;
+
   return (
-    <Modal
-      open={open}
+    <Dialog labelledBy="welcome-title" dismissible={false}
       onClose={() => onComplete({ mode: 'demo', studentName, activeScaleId })}
-      dismissible={false}
-      maxWidth="max-w-xl"
-      title="Welcome to GradePilot"
-      subtitle="Pick how you want to start. Everything stays saved locally in your browser."
-    >
-      <form onSubmit={handleSubmit} className="space-y-5">
-        <div className="flex items-center gap-3 rounded-xl border border-blue-100 bg-blue-50/70 p-3.5 dark:border-blue-900/50 dark:bg-blue-950/30">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#2563EB] text-white shadow-sm">
-            <Compass className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-200">
-            Track grades, model &ldquo;what-if&rdquo; scores, and plan upcoming deadlines. You can change your name, grading scale, or reset data anytime in <strong>Settings</strong>.
-          </p>
-        </div>
-
-        <label className="block text-sm font-medium text-slate-800 dark:text-slate-100">
-          Your name <span className="font-normal text-slate-500 dark:text-slate-400">(optional)</span>
-          <input
-            type="text"
-            data-initial-focus
-            value={studentName}
-            onChange={(e) => setStudentName(e.target.value)}
-            placeholder="e.g., Alex Rivera"
-            className="field mt-1.5"
-          />
-        </label>
-
-        <div>
-          <label
-            htmlFor="onboarding-scale"
-            className="block text-sm font-medium text-slate-800 dark:text-slate-100"
-          >
-            Grading scale
-          </label>
-          <select
-            id="onboarding-scale"
-            value={activeScaleId}
-            onChange={(e) => setActiveScaleId(e.target.value)}
-            className="field mt-1.5"
-          >
-            {DEFAULT_SCALES.map((scale) => (
-              <option key={scale.id} value={scale.id}>
-                {scale.name}
-              </option>
-            ))}
-          </select>
-          <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-400">
-            Sample cutoffs:{' '}
-            {selectedScale.tiers
-              .slice(0, 5)
-              .map((t) => `${t.letter} ≥ ${t.minPercent}% (${t.gpaPoints.toFixed(1)})`)
-              .join(' · ')}
-          </p>
-        </div>
-
+      className="overlay w-[calc(100%-1.5rem)] max-w-[600px] rounded-[22px] border-0">
+      <div className="relative flex min-h-[125px] flex-col justify-center overflow-hidden bg-[#4654df] px-5 pb-4 text-white sm:min-h-[168px] sm:px-8">
+        <img src="/skyline.svg" alt="" className="absolute inset-0 h-full w-full object-cover object-[76%_center] max-[420px]:object-[70%_center]" />
+        <h1 className="relative text-[25px] font-bold leading-[1.12] tracking-[-.04em] sm:text-[32px]" id="welcome-title">
+          <span className="mb-1 block text-base font-medium tracking-[-.01em] text-indigo-100 sm:text-lg">Welcome to</span>
+          GradePilot
+        </h1>
+      </div>
+      <form onSubmit={handleSubmit} className="space-y-5 px-5 py-5 sm:space-y-6 sm:px-8 sm:py-7">
         <fieldset>
-          <legend className="mb-2 text-sm font-medium text-slate-800 dark:text-slate-100">
-            How would you like to begin?
-          </legend>
+          <legend className="mb-3 text-[17px] font-semibold tracking-tight">How would you like to begin?</legend>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="cursor-pointer">
-              <input
-                type="radio"
-                name="onboarding-mode"
-                value="demo"
-                checked={mode === 'demo'}
-                onChange={() => setMode('demo')}
-                className="peer sr-only"
-              />
-              <span className="flex h-full flex-col gap-1.5 rounded-xl border-2 border-slate-200 bg-white p-4 transition peer-checked:border-[#2563EB] peer-checked:bg-blue-50/50 peer-focus-visible:ring-2 peer-focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-800/60 dark:peer-checked:border-blue-400 dark:peer-checked:bg-blue-950/40">
-                <span className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
-                  <Sparkles className="h-4 w-4 text-[#2563EB] dark:text-blue-400" aria-hidden="true" />
-                  Try with demo data
+            {options.map(({ id, title, icon: Icon, detail }) => (
+              <label className="cursor-pointer" key={id}>
+                <input type="radio" className="peer sr-only" name="onboarding-mode" value={id}
+                  checked={mode === id} onChange={() => setMode(id)} />
+                <span className="block h-full rounded-[14px] border border-slate-200 p-3.5 transition peer-checked:border-brand-blue peer-checked:bg-indigo-50/60 peer-checked:ring-1 peer-checked:ring-brand-blue peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-indigo-400 dark:border-slate-700 dark:peer-checked:bg-indigo-400/10 sm:p-4">
+                  <span className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+                    <Icon size={17} className="text-brand-blue dark:text-indigo-300"/>
+                    {title}
+                    <span className={`ml-auto grid h-4 w-4 place-items-center rounded-full ${mode === id ? 'bg-brand-blue text-white' : 'border border-slate-300 dark:border-slate-600'}`}>
+                      {mode === id && <Check size={11} strokeWidth={3}/>}
+                    </span>
+                  </span>
+                  <span className="mt-1.5 block text-[13px] leading-relaxed text-slate-600 dark:text-slate-400">{detail}</span>
                 </span>
-                <span className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                  Explore charts, analytics, and the simulator right away with sample courses.
-                </span>
-              </span>
-            </label>
-
-            <label className="cursor-pointer">
-              <input
-                type="radio"
-                name="onboarding-mode"
-                value="fresh"
-                checked={mode === 'fresh'}
-                onChange={() => setMode('fresh')}
-                className="peer sr-only"
-              />
-              <span className="flex h-full flex-col gap-1.5 rounded-xl border-2 border-slate-200 bg-white p-4 transition peer-checked:border-[#2563EB] peer-checked:bg-blue-50/50 peer-focus-visible:ring-2 peer-focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-800/60 dark:peer-checked:border-blue-400 dark:peer-checked:bg-blue-950/40">
-                <span className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
-                  <SquarePen className="h-4 w-4 text-[#2563EB] dark:text-blue-400" aria-hidden="true" />
-                  Start fresh
-                </span>
-                <span className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                  Begin with a clean gradebook and jump straight into adding your subjects.
-                </span>
-              </span>
-            </label>
+              </label>
+            ))}
           </div>
         </fieldset>
-
-        <div className="flex justify-end pt-1">
-          <button type="submit" className="action w-full sm:w-auto">
-            {mode === 'demo' ? 'Explore with demo data' : 'Start my clean gradebook'}
+        <div className="grid gap-3.5 text-[13px] font-medium sm:grid-cols-2">
+          <label>
+            Your name <span className="font-normal text-slate-500 dark:text-slate-400">(optional)</span>
+            <input type="text" autoComplete="given-name" value={studentName} onChange={(e) => setStudentName(e.target.value)}
+              placeholder="e.g., Alex Rivera" className="field mt-1.5" />
+          </label>
+          <label className="min-w-0">
+            Grading scale
+            <select value={activeScaleId} onChange={(e) => setActiveScaleId(e.target.value)} className="field mt-1.5">
+              {DEFAULT_SCALES.map((scale) => <option key={scale.id} value={scale.id}>{scale.name}</option>)}
+            </select>
+          </label>
+          <details className="text-xs font-normal text-slate-500 dark:text-slate-400 sm:col-span-2">
+            <summary className="cursor-pointer font-medium hover:text-brand-blue">View grade cutoffs</summary>
+            <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {selectedScale.tiers.map((tier) => <span key={tier.letter}>{tier.letter} ≥ {tier.minPercent}% ({tier.gpaPoints.toFixed(1)})</span>)}
+            </div>
+          </details>
+        </div>
+        <div className="flex flex-col-reverse items-center justify-between gap-3 sm:flex-row">
+          <span className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400"><HardDrive size={15} />Saved in this browser</span>
+          <button type="submit" className="action min-h-11 w-full sm:w-auto">
+            {mode === 'demo' ? 'Explore with demo data' : 'Start my clean gradebook'}<ArrowRight size={17}/>
           </button>
         </div>
       </form>
-    </Modal>
+    </Dialog>
   );
 };
