@@ -38,16 +38,55 @@ describe('GradeContext', () => {
 
     expect(result.current.showOnboarding).toBe(false);
     expect(result.current.data.settings.studentName).toBe('Olena K.');
+    expect(result.current.data.settings.studentEmail).toBe('');
+    expect(result.current.data.settings.schoolName).toBe('');
+    expect(result.current.data.settings.academicPeriod).toBe('Current Semester');
     expect(result.current.data.settings.activeScaleId).toBe('us-standard-4');
     expect(result.current.data.subjects).toHaveLength(0);
     expect(result.current.activePage).toBe('data-entry');
     expect(localStorage.getItem('gradepilot_onboarding_done_v1')).toBe('1');
   });
 
+  it('does not persist demo data during first-run onboarding before user chooses', () => {
+    const first = renderHook(() => useGradePilot(), { wrapper });
+    expect(first.result.current.showOnboarding).toBe(true);
+    expect(localStorage.getItem('gradepilot_data_v1')).toBeNull();
+    first.unmount();
+
+    // Reloading before completing onboarding should keep showing onboarding.
+    const reloaded = renderHook(() => useGradePilot(), { wrapper });
+    expect(reloaded.result.current.showOnboarding).toBe(true);
+  });
+
+  it('syncs browser Back/Forward history navigation via hash and popstate', () => {
+    const { result } = renderHook(() => useGradePilot(), { wrapper });
+
+    act(() => {
+      result.current.setActivePage('analytics');
+    });
+    expect(window.location.hash).toBe('#/analytics');
+
+    act(() => {
+      result.current.openSubjectDetail('subj-calc');
+    });
+    expect(window.location.hash).toBe('#/subjects/subj-calc');
+
+    act(() => {
+      window.history.replaceState(null, '', '#/analytics');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    expect(result.current.activePage).toBe('analytics');
+    expect(result.current.selectedSubjectId).toBeNull();
+  });
+
   it('skips onboarding when existing data is already stored', () => {
     const initial = renderHook(() => useGradePilot(), { wrapper });
     act(() => {
-      initial.result.current.updateSettings({ studentName: 'Returning Student' });
+      initial.result.current.completeOnboarding({
+        mode: 'demo',
+        studentName: 'Returning Student',
+        activeScaleId: 'us-plus-minus',
+      });
     });
     initial.unmount();
 

@@ -100,6 +100,19 @@ export interface GradePilotData {
   assignments: Assignment[];
   gpaCourses: GpaCalculatorCourse[];
   semesterArchives: SemesterArchive[];
+  entryDraft?: GradeEntryDraft;
+}
+
+// Keep unfinished inputs as entered, including blanks and values awaiting correction.
+export interface BulkRow extends Pick<Assignment, 'subjectId' | 'title' | 'category' | 'status' | 'gradingType' | 'date'> {
+  rowId: string;
+  score: string;
+  maxScore: string;
+}
+
+export interface GradeEntryDraft {
+  defaultSubjectId: string;
+  rows: BulkRow[];
 }
 
 export interface SemesterArchive {
@@ -113,6 +126,7 @@ export interface SemesterArchive {
   overallAverage: number;
   subjects: Subject[];
   assignments: Assignment[];
+  gpaCourses: GpaCalculatorCourse[];
 }
 
 // --- Analytics & Engine Output Types ---

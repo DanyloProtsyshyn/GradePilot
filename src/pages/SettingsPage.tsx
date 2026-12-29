@@ -37,13 +37,34 @@ export const SettingsPage: React.FC = () => {
   const [importError, setImportError] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Keep form synchronized when settings change externally (import, reset, custom scale, toggles).
+  // Only reset draft form when profile/scale fields change externally,
+  // so toggling instant preferences (theme, notifications) keeps unsaved edits intact.
+  const externalFormSignature = JSON.stringify({
+    studentName: settings.studentName,
+    studentEmail: settings.studentEmail,
+    schoolName: settings.schoolName,
+    gradeLevel: settings.gradeLevel,
+    academicYear: settings.academicYear,
+    academicPeriod: settings.academicPeriod,
+    activeScaleId: settings.activeScaleId,
+    customScales: settings.customScales,
+    honorsBonus: settings.honorsBonus,
+    apBonus: settings.apBonus,
+    targetGpa: settings.targetGpa,
+    aiEndpointUrl: settings.aiEndpointUrl ?? '',
+  });
+
   useEffect(() => {
-    setForm(settings);
+    setForm((prev) => ({
+      ...settings,
+      theme: prev.theme,
+      notificationsEnabled: prev.notificationsEnabled,
+    }));
     setHonorsBonusDraft(String(settings.honorsBonus));
     setApBonusDraft(String(settings.apBonus));
     setTargetGpaDraft(String(settings.targetGpa));
-  }, [settings]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [externalFormSignature]);
 
   const allScales = [...DEFAULT_SCALES, ...settings.customScales];
 
@@ -55,8 +76,9 @@ export const SettingsPage: React.FC = () => {
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
+    const { theme: _theme, notificationsEnabled: _notif, ...rest } = form;
     updateSettings({
-      ...form,
+      ...rest,
       honorsBonus: parseBounded(honorsBonusDraft, settings.honorsBonus, 0, 2),
       apBonus: parseBounded(apBonusDraft, settings.apBonus, 0, 2),
       targetGpa: parseBounded(targetGpaDraft, settings.targetGpa, 0, 5),

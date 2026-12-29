@@ -167,11 +167,50 @@ function shouldShowOnboarding(): boolean {
   }
 }
 
+const VALID_PAGE_IDS = new Set<PageId>([
+  'dashboard',
+  'subjects',
+  'analytics',
+  'calendar',
+  'achievements',
+  'planner',
+  'reports',
+  'semesters',
+  'data-entry',
+  'gpa-calculator',
+  'simulator',
+  'assistant',
+  'settings',
+  'privacy',
+  'terms',
+]);
+
+function parseRouteHash(): { page: PageId; subjectId: string | null } {
+  if (typeof window === 'undefined') return { page: 'dashboard', subjectId: null };
+  const raw = window.location.hash.replace(/^#\/?/, '').trim();
+  if (!raw) return { page: 'dashboard', subjectId: null };
+  const [segment, ...rest] = raw.split('/');
+  const page = VALID_PAGE_IDS.has(segment as PageId) ? (segment as PageId) : 'dashboard';
+  const subjectId =
+    (page === 'subjects' || page === 'simulator') && rest.length > 0
+      ? decodeURIComponent(rest.join('/'))
+      : null;
+  return { page, subjectId };
+}
+
+function buildRouteHash(page: PageId, subjectId: string | null): string {
+  if ((page === 'subjects' || page === 'simulator') && subjectId) {
+    return `#/${page}/${encodeURIComponent(subjectId)}`;
+  }
+  return `#/${page}`;
+}
+
 export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const initialRoute = useMemo(() => parseRouteHash(), []);
   const [data, setData] = useState<GradePilotData>(loadInitialData);
   const [showOnboarding, setShowOnboarding] = useState<boolean>(shouldShowOnboarding);
-  const [activePage, setActivePageState] = useState<PageId>('dashboard');
-  const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(null);
+  const [activePage, setActivePageState] = useState<PageId>(initialRoute.page);
+  const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(initialRoute.subjectId);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [assignmentEditor, setAssignmentEditor] = useState<AssignmentEditor | null>(null);
   const toastTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
@@ -208,8 +247,10 @@ export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
   }, []);
 
-  // Persist to LocalStorage whenever data changes, warning once on quota/access errors
+  // Persist to LocalStorage whenever data changes after onboarding completes.
+  // Skipping persistence during first-run onboarding prevents reloading from opening demo data.
   useEffect(() => {
+    if (showOnboarding) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
       storageWarnedRef.current = false;
@@ -223,7 +264,23 @@ export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         });
       }
     }
-  }, [data, pushToast]);
+  }, [data, showOnboarding, pushToast]);
+
+  // Sync browser Back/Forward navigation with activePage and selectedSubjectId.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (!window.location.hash) {
+      window.history.replaceState(null, '', buildRouteHash(activePage, selectedSubjectId));
+    }
+    const handlePopState = () => {
+      const next = parseRouteHash();
+      setActivePageState(next.page);
+      setSelectedSubjectId(next.subjectId);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Apply light/dark theme class to document root
   useEffect(() => {
@@ -240,19 +297,29 @@ export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [data.subjects, data.assignments, data.settings]
   );
 
-  const setActivePage = useCallback((page: PageId) => {
+  const navigateTo = useCallback((page: PageId, subjectId: string | null) => {
     setActivePageState(page);
-    if (page !== 'simulator') setSelectedSubjectId(null);
+    setSelectedSubjectId(subjectId);
+    if (typeof window !== 'undefined') {
+      const nextHash = buildRouteHash(page, subjectId);
+      if (window.location.hash !== nextHash) {
+        window.history.pushState(null, '', nextHash);
+      }
+    }
   }, []);
+
+  const setActivePage = useCallback((page: PageId) => {
+    const nextSubjectId = page === 'simulator' ? selectedSubjectId : null;
+    navigateTo(page, nextSubjectId);
+  }, [navigateTo, selectedSubjectId]);
 
   const openSubjectDetail = useCallback((subjectId: string) => {
-    setActivePageState('subjects');
-    setSelectedSubjectId(subjectId);
-  }, []);
+    navigateTo('subjects', subjectId);
+  }, [navigateTo]);
 
   const closeSubjectDetail = useCallback(() => {
-    setSelectedSubjectId(null);
-  }, []);
+    navigateTo('subjects', null);
+  }, [navigateTo]);
 
   const addSubject = useCallback(
     (input: Omit<Subject, 'id' | 'createdAt' | 'updatedAt'>) => {
@@ -370,34 +437,40 @@ export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             activeScaleId,
           },
         });
-        setActivePageState('dashboard');
+        navigateTo('dashboard', null);
         pushToast({ type: 'success', title: 'Welcome! Demo data loaded.' });
       } else {
         const sample = createSampleData();
+        const year = new Date().getFullYear();
         setData({
           ...sample,
           settings: {
             ...sample.settings,
             studentName: trimmedName || 'Student',
+            studentEmail: '',
             schoolName: '',
-            gradeLevel: 'Student',
+            gradeLevel: '',
+            academicYear: `${year}–${year + 1}`,
+            academicPeriod: 'Current Semester',
             activeScaleId,
+            customScales: [],
+            targetGpa: 3.5,
+            aiEndpointUrl: '',
           },
           subjects: [],
           assignments: [],
           gpaCourses: [],
           semesterArchives: [],
         });
-        setActivePageState('data-entry');
+        navigateTo('data-entry', null);
         pushToast({
           type: 'success',
           title: 'Workspace ready — add your first subject!',
         });
       }
-      setSelectedSubjectId(null);
       setShowOnboarding(false);
     },
-    [pushToast]
+    [navigateTo, pushToast]
   );
 
   const updateAssignment = useCallback(
@@ -506,6 +579,7 @@ export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       overallAverage: overall.overallAveragePercentage,
       subjects: data.subjects,
       assignments: data.assignments,
+      gpaCourses: data.gpaCourses,
     };
     setData((prev) => ({ ...prev, semesterArchives: [archive, ...(prev.semesterArchives ?? [])], subjects: [], assignments: [], gpaCourses: [] }));
     setSelectedSubjectId(null);

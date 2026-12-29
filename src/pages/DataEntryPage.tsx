@@ -109,7 +109,7 @@ export const DataEntryPage: React.FC = () => {
       schoolName: form.schoolName.trim() || 'My School',
       academicPeriod: form.academicPeriod.trim() || 'Current Semester',
       targetGpa: Number.isFinite(targetGpa)
-        ? Math.max(0, Math.min(10, targetGpa))
+        ? Math.max(0, Math.min(5, targetGpa))
         : data.settings.targetGpa,
     });
     pushToast({ type: 'success', title: 'Your academic profile was saved' });
@@ -244,8 +244,8 @@ export const DataEntryPage: React.FC = () => {
                 <input
                   type="number"
                   min="0"
-                  max="10"
-                  step="0.01"
+                  max="5"
+                  step="0.05"
                   value={form.targetGpa}
                   onChange={(e) => setForm({ ...form, targetGpa: e.target.value })}
                   className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
@@ -317,7 +317,17 @@ export const DataEntryPage: React.FC = () => {
                 <span>Default subject</span>
                 <select
                   value={defaultSubjectId}
-                  onChange={(e) => setDefaultSubjectId(e.target.value)}
+                  onChange={(e) => {
+                    const nextSubjectId = e.target.value;
+                    setDefaultSubjectId(nextSubjectId);
+                    setRows((prev) =>
+                      prev.map((row) =>
+                        row.title.trim() === '' && row.score.trim() === ''
+                          ? { ...row, subjectId: nextSubjectId }
+                          : row
+                      )
+                    );
+                  }}
                   className="max-w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 >
                   {data.subjects.map((subject) => (

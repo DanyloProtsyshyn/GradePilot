@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, within, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import App from '../App';
@@ -6,6 +6,8 @@ import { OnboardingModal } from '../components/modals/OnboardingModal';
 import { GradeProvider } from '../context/GradeContext';
 import { DataEntryPage } from '../pages/DataEntryPage';
 import { CalendarPage } from '../pages/CalendarPage';
+import { PlannerPage } from '../pages/PlannerPage';
+import { SettingsPage } from '../pages/SettingsPage';
 import { AssignmentModal } from '../components/modals/AssignmentModal';
 import { useGradePilot } from '../context/GradeContext';
 
@@ -110,5 +112,45 @@ describe('Key UI Scenarios', () => {
     await user.click(within(screen.getByRole('contentinfo')).getByRole('button', { name: /^terms of use$/i }));
     expect(screen.getByRole('heading', { level: 1, name: /terms of use/i })).toBeInTheDocument();
     expect(screen.getByText(/informational estimates only/i)).toBeInTheDocument();
+  });
+
+  it('allocates Study Planner minutes strictly within the selected 30-minute budget', () => {
+    localStorage.setItem('gradepilot_onboarding_done_v1', '1');
+
+    render(
+      <GradeProvider>
+        <PlannerPage />
+      </GradeProvider>
+    );
+
+    const slider = screen.getByLabelText(/minutes available/i);
+    fireEvent.change(slider, { target: { value: '30' } });
+
+    const stepDurations = screen
+      .getAllByText(/^\d+ min$/)
+      .filter((el) => el.closest('.grid'))
+      .map((el) => parseInt(el.textContent || '0', 10));
+
+    expect(stepDurations.length).toBeGreaterThan(0);
+    expect(stepDurations.reduce((sum, m) => sum + m, 0)).toBe(30);
+  });
+
+  it('keeps unsaved Settings edits when toggling dark mode', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem('gradepilot_onboarding_done_v1', '1');
+
+    render(
+      <GradeProvider>
+        <SettingsPage />
+      </GradeProvider>
+    );
+
+    const nameInput = screen.getByDisplayValue('Maya Chen');
+    await user.clear(nameInput);
+    await user.type(nameInput, 'Unsaved Name');
+
+    await user.click(screen.getByRole('button', { name: /dark mode/i }));
+    expect(screen.getByDisplayValue('Unsaved Name')).toBeInTheDocument();
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
   });
 });

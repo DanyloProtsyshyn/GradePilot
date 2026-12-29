@@ -100,4 +100,7 @@ afterEach(() => {
   cleanup();
   globalThis.localStorage.clear();
   document.documentElement.classList.remove('dark');
+  if (typeof window !== 'undefined') {
+    window.history.replaceState(null, '', '/');
+  }
 });
