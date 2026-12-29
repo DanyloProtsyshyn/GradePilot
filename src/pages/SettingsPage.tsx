@@ -14,6 +14,7 @@ import {
 import { useGradePilot } from '../context/GradeContext';
 import { DEFAULT_SCALES } from '../engine/gradeEngine';
 import { dateKey } from '../utils/dates';
+import { downloadBackup } from '../data/storage';
 import { Card, ConfirmDialog } from '../components/ui/Primitives';
 
 export const SettingsPage: React.FC = () => {
@@ -87,14 +88,7 @@ export const SettingsPage: React.FC = () => {
   };
 
   const handleExport = () => {
-    const json = exportDataJson();
-    const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `gradepilot-backup-${dateKey()}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadBackup(exportDataJson(), `gradepilot-backup-${dateKey()}.json`);
     pushToast({ type: 'success', title: 'Exported GradePilot data JSON' });
   };
 
@@ -411,7 +405,7 @@ export const SettingsPage: React.FC = () => {
         </div>
 
         {importError && (
-          <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-[#DC2626] dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
+          <div role="alert" className="mb-4 break-words rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-[#DC2626] dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
             {importError}
           </div>
         )}
@@ -469,7 +463,7 @@ export const SettingsPage: React.FC = () => {
           resetToSampleData();
         }}
         title="Restore Sample Academic Data?"
-        description="This will replace your current subjects and assignments with GradePilot's demonstration dataset."
+        description="This replaces the entire gradebook, including your archives, drafts, profile and preferences, with sample data."
         confirmLabel="Restore Sample Data"
         danger={false}
       />
@@ -480,8 +474,8 @@ export const SettingsPage: React.FC = () => {
         onConfirm={() => {
           clearAllData();
         }}
-        title="Clear All Subjects & Assignments?"
-        description="This will erase all stored subjects, assignments, and GPA calculator rows so you can start completely fresh."
+        title="Delete all GradePilot data?"
+        description="This permanently deletes your profile, preferences, drafts, subjects, grades, GPA courses and all archived semesters from this browser. Export a backup first if you want to keep them."
         confirmLabel="Clear Everything"
       />
     </div>

@@ -3,6 +3,7 @@ import { Modal } from '../ui/Primitives';
 import { ALL_CATEGORIES, CATEGORY_LABELS } from '../../engine/gradeEngine';
 import { Assignment, AssignmentCategory, AssignmentGradingType, AssignmentStatus, Subject } from '../../types/grade';
 import { dateKey } from '../../utils/dates';
+import { gradeError } from '../../data/gradebook';
 
 interface AssignmentModalProps {
   onClose: () => void;
@@ -30,13 +31,19 @@ export function AssignmentModal({
   const [notes, setNotes] = useState(assignment?.notes ?? '');
   const completed = status === 'completed';
   const points = gradingType === 'points';
+  const grade = {
+    status, gradingType,
+    score: completed && score.trim() ? Number(score) : null,
+    maxScore: points ? Number(maxScore) : 100,
+  };
+  const error = gradeError(grade);
+  const showError = error && (!completed || score !== '' || (points && maxScore === ''));
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
+    if (error) return;
     onSave({
-      subjectId, title: title.trim(), category, gradingType, date, status,
-      score: completed ? Number(score) : null,
-      maxScore: points ? Number(maxScore) : 100,
+      subjectId, title: title.trim(), category, date, ...grade,
       notes: notes.trim() || undefined,
     });
     onClose();
@@ -98,6 +105,8 @@ export function AssignmentModal({
             <label className="min-w-0 flex-[1_1_6rem]">
               {points ? 'Points earned' : 'Score (%)'}
               <input type="number" className="field mt-1.5" required min="0" step="any" inputMode="decimal"
+                max={points ? maxScore || undefined : 100} aria-invalid={!!showError}
+                aria-describedby={showError ? 'grade-error' : undefined}
                 data-initial-focus={recordScore || undefined} placeholder="Enter score" value={score} onChange={(e) => setScore(e.target.value)} />
             </label>
           )}
@@ -109,6 +118,7 @@ export function AssignmentModal({
             </label>
           )}
         </div>
+        {showError && <p id="grade-error" role="alert" className="text-sm text-rose-600 dark:text-rose-400">{error}</p>}
         <label className="block">
           Notes <span className="text-slate-500">(optional)</span>
           <input className="field mt-1.5" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Study notes or feedback" />

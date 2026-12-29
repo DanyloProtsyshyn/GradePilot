@@ -90,7 +90,7 @@ export const PrivacyPolicyPage: React.FC = () => {
           </p>
           <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-slate-600 dark:text-slate-300">
             <li>Student profile fields you choose to enter (name, email, school, grade level, semester, GPA goal).</li>
-            <li>Subjects, category weights, assignments, scores, notes, and deadline dates.</li>
+            <li>Subjects, category weights, assignments, scores, notes, deadlines and unfinished Data Entry rows.</li>
             <li>GPA Calculator courses, custom grading scales, and archived semester snapshots.</li>
             <li>Interface preferences such as light/dark theme, notification toggle, and onboarding completion.</li>
           </ul>
@@ -136,7 +136,7 @@ export const PrivacyPolicyPage: React.FC = () => {
           <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-slate-600 dark:text-slate-300">
             <li><strong>Export:</strong> Download a complete backup of your records as a JSON file.</li>
             <li><strong>Import:</strong> Restore your gradebook from a previously exported JSON backup.</li>
-            <li><strong>Delete:</strong> Erase all subjects, assignments, and GPA rows immediately with <em>Clear All Data</em>, or clear site data in your browser settings.</li>
+            <li><strong>Delete:</strong> Erase your profile, settings, archives, drafts, courses and grades with <em>Clear All Data</em>, or clear site data in your browser settings.</li>
           </ul>
           <div className="mt-4 flex flex-wrap gap-2">
             <button

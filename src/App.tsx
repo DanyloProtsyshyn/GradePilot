@@ -36,6 +36,8 @@ const GradePilotRouter: React.FC = () => {
     completeOnboarding,
   } = useGradePilot();
 
+  if (showOnboarding) return <OnboardingModal open onComplete={completeOnboarding} />;
+
   const renderPage = () => {
     switch (activePage) {
       case 'dashboard':
@@ -72,7 +74,6 @@ const GradePilotRouter: React.FC = () => {
   return (
     <>
       <AppShell>{renderPage()}</AppShell>
-      <OnboardingModal open={showOnboarding} onComplete={completeOnboarding} />
       {assignmentEditor && (
         <AssignmentModal
           {...assignmentEditor}

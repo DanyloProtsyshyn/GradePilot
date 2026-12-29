@@ -127,6 +127,7 @@ export interface SemesterArchive {
   subjects: Subject[];
   assignments: Assignment[];
   gpaCourses: GpaCalculatorCourse[];
+  entryDraft?: GradeEntryDraft;
 }
 
 // --- Analytics & Engine Output Types ---

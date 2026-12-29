@@ -77,16 +77,25 @@ const scale = v.object({
 const settings = v.pipe(v.partial(v.object({
   studentName: text, studentEmail: text, schoolName: text, gradeLevel: text,
   academicYear: text, academicPeriod: text, activeScaleId: required,
-  customScales: v.pipe(v.array(scale), v.check((items) => uniqueIds(items), "Duplicate identifiers.")),
+  customScales: v.pipe(v.array(scale), v.check((items) => uniqueIds(items), 'Duplicate identifiers.')),
   honorsBonus: nonNegative, apBonus: nonNegative, targetGpa: nonNegative,
   theme: v.picklist(['light', 'dark']), notificationsEnabled: v.boolean(), aiEndpointUrl: text,
 })), v.transform((input) => ({ ...defaults, ...input })));
 
+const draft = v.object({
+  defaultSubjectId: text,
+  rows: v.pipe(v.array(v.object({
+    rowId: required, subjectId: text, title: text, category, status, gradingType,
+    score: text, maxScore: text, date: v.union([v.literal(''), day]),
+  })), v.nonEmpty(), v.check((rows) => new Set(rows.map((row) => row.rowId)).size === rows.length)),
+});
+
 const semester = {
-  subjects: v.pipe(v.array(subject), v.check((items) => uniqueIds(items), "Duplicate identifiers.")),
-  assignments: v.pipe(v.array(assignment), v.check((items) => uniqueIds(items), "Duplicate identifiers.")),
+  entryDraft: v.optional(draft),
+  subjects: v.pipe(v.array(subject), v.check((items) => uniqueIds(items), 'Duplicate identifiers.')),
+  assignments: v.pipe(v.array(assignment), v.check((items) => uniqueIds(items), 'Duplicate identifiers.')),
   // Version 1 exports predating calculator archives omit this field.
-  gpaCourses: v.optional(v.pipe(v.array(course), v.check((items) => uniqueIds(items), "Duplicate identifiers.")), () => []),
+  gpaCourses: v.optional(v.pipe(v.array(course), v.check((items) => uniqueIds(items), 'Duplicate identifiers.')), () => []),
 };
 
 function validLinks(value: Pick<GradePilotData, 'subjects' | 'assignments'>) {
@@ -102,18 +111,9 @@ const archive = v.pipe(v.object({
   item.subjectCount === item.subjects.length && item.assignmentCount === item.assignments.length
 ));
 
-const draft = v.object({
-  defaultSubjectId: text,
-  rows: v.pipe(v.array(v.object({
-    rowId: required, subjectId: text, title: text, category, status, gradingType,
-    score: text, maxScore: text, date: v.union([v.literal(''), day]),
-  })), v.nonEmpty(), v.check((rows) => new Set(rows.map((row) => row.rowId)).size === rows.length)),
-});
-
 const gradebook = v.pipe(v.object({
   ...semester, settings, version: v.optional(v.literal(1), 1),
-  semesterArchives: v.optional(v.pipe(v.array(archive), v.check((items) => uniqueIds(items), "Duplicate identifiers.")), () => []),
-  entryDraft: v.optional(draft),
+  semesterArchives: v.optional(v.pipe(v.array(archive), v.check((items) => uniqueIds(items), 'Duplicate identifiers.')), () => []),
 }), v.check((input) => validLinks(input), 'An assignment refers to a missing subject.'));
 
 export function parseGradebook(raw: string): GradePilotData {

@@ -26,6 +26,32 @@ import {
   Modal,
 } from '../components/ui/Primitives';
 
+function CourseGradeInput({ label, value, max, onChange }: {
+  label: string;
+  value: number;
+  max: number;
+  onChange: (value: number) => void;
+}) {
+  const [draft, setDraft] = useState<string>();
+  const errorId = React.useId();
+  const invalid = draft !== undefined && (draft === '' || !Number.isFinite(Number(draft)) || Number(draft) < 0 || Number(draft) > max);
+  return (
+    <>
+      <input type="number" aria-label={label} min="0" max={max} step="any" value={draft ?? value}
+        aria-invalid={invalid} aria-describedby={invalid ? errorId : undefined}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          if (e.target.value && e.target.validity.valid) onChange(e.target.valueAsNumber);
+        }}
+        onBlur={() => setDraft(undefined)}
+        className="field font-mono-num w-24 aria-[invalid=true]:border-rose-500" />
+      {invalid && <p role="alert" id={errorId} className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+        Enter 0–{max}. Last valid value is {value}.
+      </p>}
+    </>
+  );
+}
+
 export const GpaCalculatorPage: React.FC = () => {
   const { data, overall, setGpaCourses, updateSettings, pushToast } = useGradePilot();
 
@@ -362,19 +388,9 @@ export const GpaCalculatorPage: React.FC = () => {
                       </td>
                       <td className="px-3 py-2.5">
                         {course.inputMode === 'percentage' ? (
-                          <input
-                            type="number"
-                            min="0"
-                            max="120"
-                            step="0.1"
-                            value={course.percentageValue}
-                            onChange={(e) =>
-                              handleUpdateCourse(course.id, {
-                                percentageValue: parseFloat(e.target.value) || 0,
-                              })
-                            }
-                            className="font-mono-num w-24 rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-sm text-slate-900 outline-none focus:border-[#2563EB] dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                          />
+                          <CourseGradeInput key="percent" label={`Course ${idx + 1} percentage`}
+                            max={100} value={course.percentageValue}
+                            onChange={(percentageValue) => handleUpdateCourse(course.id, { percentageValue })} />
                         ) : course.inputMode === 'letter' ? (
                           <select
                             value={course.letterValue}
@@ -390,19 +406,9 @@ export const GpaCalculatorPage: React.FC = () => {
                             ))}
                           </select>
                         ) : (
-                          <input
-                            type="number"
-                            min="0"
-                            max="5"
-                            step="0.1"
-                            value={course.gpaValue}
-                            onChange={(e) =>
-                              handleUpdateCourse(course.id, {
-                                gpaValue: parseFloat(e.target.value) || 0,
-                              })
-                            }
-                            className="font-mono-num w-24 rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-sm text-slate-900 outline-none focus:border-[#2563EB] dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                          />
+                          <CourseGradeInput key="gpa" label={`Course ${idx + 1} GPA`}
+                            max={5} value={course.gpaValue}
+                            onChange={(gpaValue) => handleUpdateCourse(course.id, { gpaValue })} />
                         )}
                       </td>
                       <td className="px-3 py-2.5">

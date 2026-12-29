@@ -13,25 +13,15 @@ import { useGradePilot } from '../context/GradeContext';
 import { ALL_CATEGORIES, CATEGORY_LABELS } from '../engine/gradeEngine';
 import {
   Assignment,
+  BulkRow,
   AssignmentCategory,
   AssignmentGradingType,
   AssignmentStatus,
 } from '../types/grade';
 import { SubjectModal } from '../components/modals/SubjectModal';
-import { Card, EmptyState } from '../components/ui/Primitives';
+import { gradeError } from '../data/gradebook';
+import { Card, ConfirmDialog, EmptyState } from '../components/ui/Primitives';
 import { dateKey } from '../utils/dates';
-
-interface BulkRow {
-  rowId: string;
-  subjectId: string;
-  title: string;
-  category: AssignmentCategory;
-  status: AssignmentStatus;
-  gradingType: AssignmentGradingType;
-  score: string;
-  maxScore: string;
-  date: string;
-}
 
 const createBulkRow = (subjectId: string): BulkRow => ({
   rowId: `row-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -50,6 +40,7 @@ export const DataEntryPage: React.FC = () => {
     data,
     addSubject,
     addAssignmentsBulk,
+    setEntryDraft,
     openQuickAddAssignment,
     updateSettings,
     pushToast,
@@ -63,16 +54,17 @@ export const DataEntryPage: React.FC = () => {
     targetGpa: String(data.settings.targetGpa),
   });
 
-  const [defaultSubjectId, setDefaultSubjectId] = useState<string>(data.subjects[0]?.id ?? '');
-  const [rows, setRows] = useState<BulkRow[]>(() =>
-    data.subjects[0]?.id
-      ? [
-          createBulkRow(data.subjects[0].id),
-          createBulkRow(data.subjects[0].id),
-          createBulkRow(data.subjects[0].id),
-        ]
-      : []
+  const [preferredId, setPreferredId] = useState(data.entryDraft?.defaultSubjectId);
+  const defaultSubjectId = data.subjects.find((s) => s.id === preferredId)?.id ?? data.subjects[0]?.id ?? '';
+  const emptyRows = React.useMemo(
+    () => Array.from({ length: 3 }, () => createBulkRow(defaultSubjectId)),
+    [defaultSubjectId]
   );
+  const rows = data.entryDraft?.rows ?? emptyRows;
+  const setRows = (update: (prev: BulkRow[]) => BulkRow[]) => {
+    setEntryDraft({ defaultSubjectId, rows: update(rows) });
+  };
+  const [discardOpen, setDiscardOpen] = useState(false);
   const [bulkError, setBulkError] = useState('');
   const errorMessage = React.useRef<HTMLDivElement>(null);
 
@@ -88,18 +80,6 @@ export const DataEntryPage: React.FC = () => {
       targetGpa: String(data.settings.targetGpa),
     });
   }, [data.settings]);
-
-  useEffect(() => {
-    if (data.subjects.length > 0 && !data.subjects.some((s) => s.id === defaultSubjectId)) {
-      const firstId = data.subjects[0].id;
-      setDefaultSubjectId(firstId);
-      setRows((prev) =>
-        prev.length > 0
-          ? prev.map((r) => (r.subjectId ? r : { ...r, subjectId: firstId }))
-          : [createBulkRow(firstId), createBulkRow(firstId), createBulkRow(firstId)]
-      );
-    }
-  }, [data.subjects, defaultSubjectId]);
 
   const saveProfile = (event: React.FormEvent) => {
     event.preventDefault();
@@ -167,33 +147,28 @@ export const DataEntryPage: React.FC = () => {
         setBulkError(`Row "${title}" needs a valid subject.`);
         return;
       }
-      const isGraded = row.status === 'completed';
-      const parsedScore = isGraded ? Number(row.score) : null;
-      if (isGraded && (row.score.trim() === '' || Number.isNaN(parsedScore) || (parsedScore ?? -1) < 0)) {
-        setBulkError(`Row "${title}" is marked Graded — enter a valid non-negative score.`);
-        return;
-      }
-      const parsedMax = row.gradingType === 'points' ? Number(row.maxScore) : 100;
-      if (Number.isNaN(parsedMax) || parsedMax <= 0) {
-        setBulkError(`Row "${title}" needs max points greater than 0.`);
+      const grade = {
+        status: row.status,
+        gradingType: row.gradingType,
+        score: row.status === 'completed' && row.score.trim() !== '' ? Number(row.score) : null,
+        maxScore: row.gradingType === 'points' ? Number(row.maxScore) : 100,
+      };
+      const error = gradeError(grade);
+      if (error) {
+        setBulkError(`Row ${rows.indexOf(row) + 1} (${title}). ${error}`);
         return;
       }
 
       payloads.push({
+        ...grade,
         subjectId: row.subjectId,
         title,
         category: row.category,
-        status: row.status,
-        gradingType: row.gradingType,
-        score: parsedScore,
-        maxScore: parsedMax,
         date: row.date || dateKey(),
       });
     }
 
     addAssignmentsBulk(payloads);
-    const subjId = defaultSubjectId || data.subjects[0]?.id || '';
-    setRows(subjId ? [createBulkRow(subjId), createBulkRow(subjId), createBulkRow(subjId)] : []);
   };
 
   return (
@@ -308,7 +283,7 @@ export const DataEntryPage: React.FC = () => {
                     Bulk grade entry
                   </h2>
                   <p className="text-xs text-slate-600 dark:text-slate-400">
-                    Enter one assignment per row. Blank rows are ignored.
+                    Drafts stay in this browser. Save to count the grades. Blank rows are ignored.
                   </p>
                 </div>
               </div>
@@ -319,14 +294,15 @@ export const DataEntryPage: React.FC = () => {
                   value={defaultSubjectId}
                   onChange={(e) => {
                     const nextSubjectId = e.target.value;
-                    setDefaultSubjectId(nextSubjectId);
-                    setRows((prev) =>
-                      prev.map((row) =>
+                    setPreferredId(nextSubjectId);
+                    setEntryDraft({
+                      defaultSubjectId: nextSubjectId,
+                      rows: rows.map((row) =>
                         row.title.trim() === '' && row.score.trim() === ''
                           ? { ...row, subjectId: nextSubjectId }
                           : row
-                      )
-                    );
+                      ),
+                    });
                   }}
                   className="max-w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 >
@@ -338,6 +314,15 @@ export const DataEntryPage: React.FC = () => {
                 </select>
               </label>
             </div>
+
+            {data.entryDraft && (
+              <div className="flex items-center justify-between gap-2 rounded-xl bg-indigo-50 px-3 py-2 text-xs font-medium text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200">
+                <span>Draft · {nonEmptyRows.length} pending</span>
+                <button type="button" className="rounded-md px-2 py-1.5 underline underline-offset-2" onClick={() => setDiscardOpen(true)}>
+                  Discard draft
+                </button>
+              </div>
+            )}
 
             {bulkError && (
               <div
@@ -386,16 +371,18 @@ export const DataEntryPage: React.FC = () => {
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {rows.map((row, idx) => {
                     const isGraded = row.status === 'completed';
+                    const hasSubject = data.subjects.some((s) => s.id === row.subjectId);
                     const isPoints = row.gradingType === 'points';
                     return (
                       <tr key={row.rowId} className="bg-white dark:bg-slate-900">
                         <td data-label="Subject" className="px-2 py-2">
                           <select
                             aria-label={`Row ${idx + 1} subject`}
-                            value={row.subjectId}
+                            value={hasSubject ? row.subjectId : ''}
                             onChange={(e) => updateRow(row.rowId, { subjectId: e.target.value })}
                             className="w-36 rounded-lg border border-slate-200 bg-slate-50/60 px-2 py-1.5 text-xs text-slate-900 outline-none focus:border-[#2563EB] focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                           >
+                            {!hasSubject && <option value="" disabled>Choose a subject</option>}
                             {data.subjects.map((subject) => (
                               <option key={subject.id} value={subject.id}>
                                 {subject.name}
@@ -466,6 +453,8 @@ export const DataEntryPage: React.FC = () => {
                             type="number"
                             min="0"
                             step="any"
+                            max={isPoints ? row.maxScore || undefined : 100}
+                            onInvalid={(event) => setBulkError(`Row ${idx + 1}. ${event.currentTarget.validationMessage}`)}
                             disabled={!isGraded}
                             aria-label={`Row ${idx + 1} score`}
                             placeholder={isGraded ? 'Score' : '—'}
@@ -591,6 +580,10 @@ export const DataEntryPage: React.FC = () => {
         </Card>
       )}
 
+      <ConfirmDialog open={discardOpen} onClose={() => setDiscardOpen(false)}
+        onConfirm={() => { setEntryDraft(); setBulkError(''); }}
+        title="Discard this draft?" confirmLabel="Discard draft"
+        description="This removes all pending rows from Data Entry. Saved grades will stay in your gradebook." />
       <SubjectModal open={subjectOpen} onClose={() => setSubjectOpen(false)} onSave={addSubject} />
     </div>
   );

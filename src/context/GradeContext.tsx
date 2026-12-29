@@ -513,7 +513,7 @@ export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
     const archive: SemesterArchive = {
       id: `semester-${Date.now()}`,
-      name: name.trim() || data.settings.academicPeriod || 'Archived semester',
+      name: name.trim() || data.settings.academicPeriod.trim() || 'Archived semester',
       archivedAt: new Date().toISOString(),
       subjectCount: data.subjects.length,
       assignmentCount: data.assignments.length,
@@ -523,6 +523,7 @@ export const GradeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       subjects: data.subjects,
       assignments: data.assignments,
       gpaCourses: data.gpaCourses,
+      entryDraft: data.entryDraft,
     };
     const next = {
       ...data, semesterArchives: [archive, ...data.semesterArchives],
